@@ -384,15 +384,17 @@ class MainActivity : Activity() {
         } else switchToTab((currentTabIndex - 1).coerceAtLeast(0))
     }
 
+    // Keep all website navigation inside this WebView. Never hand links to Android apps.
     private fun handleUrl(uri: Uri): Boolean {
-        val scheme = uri.scheme?.lowercase() ?: return true
-        if (scheme == "http" || scheme == "https") return false
-        return try {
-            startActivity(Intent(Intent.ACTION_VIEW, uri))
-            true
-        } catch (_: Exception) {
-            toast("このリンクを開けるアプリがありません")
-            true
+        val scheme = uri.scheme?.lowercase()
+        return when (scheme) {
+            "http", "https" -> false
+            else -> {
+                // Blocks intent://, market://, tel:, mailto:, app-specific schemes,
+                // and any other external protocol instead of launching another app.
+                toast("外部アプリへの移動はブロックしました")
+                true
+            }
         }
     }
 
@@ -665,7 +667,7 @@ class MainActivity : Activity() {
         fullscreenCallback?.onCustomViewHidden()
         fullscreenCallback = null
         appLayout.visibility = View.VISIBLE
-        setImmersive(false)
+        applyFullscreenSystemUi(false)
     }
 
     private fun toast(message: String) {
@@ -698,7 +700,7 @@ class MainActivity : Activity() {
             toolbarScroll.visibility = View.VISIBLE
             settingsScroll.visibility = View.VISIBLE
             progressBar.visibility = View.GONE
-            setImmersive(false)
+            applyFullscreenSystemUi(false)
             return
         }
         val view = currentWebView
