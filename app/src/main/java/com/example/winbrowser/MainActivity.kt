@@ -103,9 +103,9 @@ class MainActivity : Activity() {
         val details = android.util.Log.getStackTraceString(error)
         android.util.Log.e("WinBrowser", "Startup failed", error)
         val message = android.widget.TextView(this).apply {
-            text = "WinBrowserを起動できませんでした。\\n\\n" +
+            text = "WinBrowserを起動できませんでした。\n\n" +
                 error.javaClass.simpleName + ": " + (error.message ?: "詳細なし") +
-                "\\n\\n開発者にこの画面の内容を送ってください。\\n\\n" + details
+                "\n\n開発者にこの画面の内容を送ってください。\n\n" + details
             textSize = 14f
             setTextIsSelectable(true)
             setPadding(24, 32, 24, 32)
@@ -790,7 +790,7 @@ class MainActivity : Activity() {
                     14 -> currentWebView?.loadUrl(HOME_URL)
                     15 -> AlertDialog.Builder(this)
                         .setTitle("WinBrowserについて")
-                        .setMessage("WinBrowser\\n開発者: mikan3nd\\nパッケージ: com.mikan3nd.winbrowser")
+                        .setMessage("WinBrowser\n開発者: mikan3nd\nパッケージ: com.mikan3nd.winbrowser")
                         .setPositiveButton("閉じる", null)
                         .show()
                 }
