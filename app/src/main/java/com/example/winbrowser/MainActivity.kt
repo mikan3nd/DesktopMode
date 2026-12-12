@@ -11,6 +11,7 @@ import android.content.Intent
 import android.net.Uri
 import android.net.http.SslError
 import android.os.Bundle
+import android.content.res.Configuration
 import android.os.Environment
 import android.view.Gravity
 import android.view.KeyEvent
@@ -189,6 +190,38 @@ class MainActivity : Activity() {
             ViewGroup.LayoutParams.MATCH_PARENT
         ))
         setContentView(root)
+        updateLayoutForOrientation(resources.configuration.orientation)
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        updateLayoutForOrientation(newConfig.orientation)
+    }
+
+    private fun updateLayoutForOrientation(orientation: Int) {
+        val landscape = orientation == Configuration.ORIENTATION_LANDSCAPE
+        // Keep the address bar available in both orientations. In landscape,
+        // remove the secondary settings strip to give the webpage more height.
+        addressRow.visibility = if (fullscreen) View.GONE else View.VISIBLE
+        settingsScroll.visibility =
+            if (fullscreen || landscape) View.GONE else View.VISIBLE
+        toolbarScroll.visibility = if (fullscreen) View.GONE else View.VISIBLE
+
+        val addressHeight = if (landscape) 40 else 48
+        val addressParams = addressBar.layoutParams as LinearLayout.LayoutParams
+        addressParams.height = addressHeight
+        addressBar.layoutParams = addressParams
+
+        addressRow.setPadding(4, if (landscape) 1 else 3, 4, if (landscape) 1 else 3)
+        toolbarScroll.layoutParams = LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            if (landscape) 38 else 44
+        )
+        settingsScroll.layoutParams = LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            if (landscape) 0 else ViewGroup.LayoutParams.WRAP_CONTENT
+        )
+        addressBar.textSize = if (landscape) 13f else 14f
     }
 
     private fun addButton(parent: LinearLayout, label: String, action: () -> Unit) {
