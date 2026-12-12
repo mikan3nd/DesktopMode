@@ -18,6 +18,7 @@ import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
+import android.view.WindowInsets
 import android.view.inputmethod.EditorInfo
 import android.webkit.CookieManager
 import android.webkit.DownloadListener
@@ -223,6 +224,20 @@ class MainActivity : Activity() {
             ViewGroup.LayoutParams.MATCH_PARENT
         ))
         setContentView(root)
+        // Android 15+ enforces edge-to-edge for apps targeting API 35.
+        // Keep browser controls below the status bar and above the navigation bar.
+        if (android.os.Build.VERSION.SDK_INT >= 30) {
+            root.setOnApplyWindowInsetsListener { view, insets ->
+                val safeInsets = insets.getInsets(
+                    WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout()
+                )
+                val top = if (fullscreen || fullscreenView != null) 0 else safeInsets.top
+                val bottom = if (fullscreen || fullscreenView != null) 0 else safeInsets.bottom
+                view.setPadding(safeInsets.left, top, safeInsets.right, bottom)
+                insets
+            }
+            root.requestApplyInsets()
+        }
         updateLayoutForOrientation(resources.configuration.orientation)
     }
 
