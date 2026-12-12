@@ -92,7 +92,7 @@ class MainActivity : Activity() {
         cookiesEnabled = prefs.getBoolean("cookies", true)
         window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
         buildInterface()
-        openNewTab(NEW_TAB_URL)
+        openNewTab(HOME_URL)
     }
 
     private fun buildInterface() {
