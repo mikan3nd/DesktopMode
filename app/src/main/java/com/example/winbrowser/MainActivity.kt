@@ -1,4 +1,4 @@
-package com.example.winbrowser
+package com.mikan3nd.winbrowser
 
 import android.annotation.SuppressLint
 import android.app.Activity
