@@ -102,7 +102,7 @@ class MainActivity : Activity() {
         }
 
         addressBar = EditText(this).apply {
-            singleLine = true
+            setSingleLine(true)
             textSize = 14f
             hint = "URLまたは検索ワード"
             imeOptions = EditorInfo.IME_ACTION_GO
@@ -647,10 +647,10 @@ class MainActivity : Activity() {
         toolbarScroll.visibility = if (fullscreen) View.GONE else View.VISIBLE
         settingsScroll.visibility = if (fullscreen) View.GONE else View.VISIBLE
         progressBar.visibility = if (fullscreen) View.GONE else View.VISIBLE
-        setImmersive(fullscreen)
+        applyFullscreenSystemUi(fullscreen)
     }
 
-    private fun setImmersive(enabled: Boolean) {
+    private fun applyFullscreenSystemUi(enabled: Boolean) {
         @Suppress("DEPRECATION")
         window.decorView.systemUiVisibility = if (enabled) {
             View.SYSTEM_UI_FLAG_FULLSCREEN or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or
