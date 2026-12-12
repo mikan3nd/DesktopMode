@@ -3,10 +3,10 @@ plugins {
     id("org.jetbrains.kotlin.android")
 }
 android {
-    namespace = "com.example.winbrowser"
+    namespace = "com.mikan3nd.winbrowser"
     compileSdk = 35
     defaultConfig {
-        applicationId = "com.example.winbrowser"
+        applicationId = "com.mikan3nd.winbrowser"
         minSdk = 23
         targetSdk = 35
         versionCode = 3
