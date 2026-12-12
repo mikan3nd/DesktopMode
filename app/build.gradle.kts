@@ -9,8 +9,8 @@ android {
         applicationId = "com.mikan3nd.winbrowser"
         minSdk = 23
         targetSdk = 35
-        versionCode = 3
-        versionName = "3.0"
+        versionCode = 4
+        versionName = "3.1"
     }
     buildTypes {
         debug { isDebuggable = true }
