@@ -42,7 +42,8 @@ import org.json.JSONObject
 
 class MainActivity : Activity() {
     companion object {
-        private const val HOME_URL = "https://whatismybrowser.com"
+        private const val HOME_URL = "https://www.google.com"
+        private const val NEW_TAB_URL = "about:winbrowser-newtab"
         private const val WINDOWS_UA =
             "Mozilla/5.0 (Windows NT 10.0; Win64; x64) " +
             "AppleWebKit/537.36 (KHTML, like Gecko) " +
@@ -53,7 +54,8 @@ class MainActivity : Activity() {
     private data class BrowserTab(
         val webView: WebView,
         var title: String = "新しいタブ",
-        var url: String = HOME_URL
+        var url: String = HOME_URL,
+        var isNewTab: Boolean = false
     )
 
     private lateinit var root: FrameLayout
@@ -90,26 +92,47 @@ class MainActivity : Activity() {
         cookiesEnabled = prefs.getBoolean("cookies", true)
         window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
         buildInterface()
-        openNewTab(HOME_URL)
+        openNewTab(NEW_TAB_URL)
     }
 
     private fun buildInterface() {
         root = FrameLayout(this)
-        appLayout = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        appLayout = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(android.graphics.Color.rgb(241, 243, 249))
+        }
         progressBar = ProgressBar(this, null,
             android.R.attr.progressBarStyleHorizontal).apply {
             max = 100
             visibility = View.GONE
         }
 
+        // Chrome-like desktop tab strip.
+        val tabStrip = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(8, 4, 8, 2)
+            setBackgroundColor(android.graphics.Color.rgb(222, 227, 238))
+        }
+        addButton(tabStrip, "＋") { openNewTab(NEW_TAB_URL) }
+        toolbarScroll = HorizontalScrollView(this).apply {
+            isHorizontalScrollBarEnabled = false
+            addView(tabStrip)
+        }
+
         addressBar = EditText(this).apply {
             setSingleLine(true)
             textSize = 14f
-            hint = "URLまたは検索ワード"
+            hint = "Google で検索または URL を入力"
             imeOptions = EditorInfo.IME_ACTION_GO
-            setPadding(12, 0, 12, 0)
+            setPadding(14, 0, 14, 0)
             inputType = android.text.InputType.TYPE_CLASS_TEXT or
                 android.text.InputType.TYPE_TEXT_VARIATION_URI
+            background = android.graphics.drawable.GradientDrawable().apply {
+                setColor(android.graphics.Color.WHITE)
+                cornerRadius = 28f
+                setStroke(1, android.graphics.Color.rgb(210, 216, 228))
+            }
             setOnEditorActionListener { _, actionId, event ->
                 if (actionId == EditorInfo.IME_ACTION_GO ||
                     event?.keyCode == KeyEvent.KEYCODE_ENTER) {
@@ -122,33 +145,23 @@ class MainActivity : Activity() {
         addressRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(6, 3, 6, 3)
-            addView(addressBar, LinearLayout.LayoutParams(0, 48, 1f))
-            addButton(this, "開く") { navigate() }
+            setPadding(8, 5, 8, 5)
+            setBackgroundColor(android.graphics.Color.rgb(232, 236, 245))
+            addButton(this, "‹") {
+                currentWebView?.let { if (it.canGoBack()) it.goBack() }
+            }
+            addButton(this, "›") {
+                currentWebView?.let { if (it.canGoForward()) it.goForward() }
+            }
+            addButton(this, "↻") { currentWebView?.reload() }
+            addView(addressBar, LinearLayout.LayoutParams(0, 42, 1f).apply {
+                setMargins(6, 0, 6, 0)
+            })
+            addButton(this, "★") { addBookmark() }
+            addButton(this, "⋮") { showMenu() }
         }
 
-        val toolbar = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-        }
-        addButton(toolbar, "戻る") {
-            currentWebView?.let { if (it.canGoBack()) it.goBack() }
-        }
-        addButton(toolbar, "進む") {
-            currentWebView?.let { if (it.canGoForward()) it.goForward() }
-        }
-        addButton(toolbar, "ホーム") { currentWebView?.loadUrl(HOME_URL) }
-        addButton(toolbar, "更新") { currentWebView?.reload() }
-        addButton(toolbar, "停止") { currentWebView?.stopLoading() }
-        addButton(toolbar, "タブ") { showTabsDialog() }
-        addButton(toolbar, "＋") { openNewTab(HOME_URL) }
-        addButton(toolbar, "★") { addBookmark() }
-
-        toolbarScroll = HorizontalScrollView(this).apply {
-            isHorizontalScrollBarEnabled = false
-            addView(toolbar)
-        }
-
+        // Retain advanced controls in the menu instead of crowding the toolbar.
         val settings = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
         }
@@ -170,18 +183,18 @@ class MainActivity : Activity() {
         addButton(settings, "全画面") { toggleFullscreen() }
         addButton(settings, "検索") { showFindDialog() }
         addButton(settings, "共有") { sharePage() }
-        addButton(settings, "メニュー") { showMenu() }
-
         settingsScroll = HorizontalScrollView(this).apply {
             isHorizontalScrollBarEnabled = false
+            visibility = View.GONE
             addView(settings)
         }
-        webContainer = FrameLayout(this)
 
-        appLayout.addView(progressBar)
-        appLayout.addView(addressRow)
+        webContainer = FrameLayout(this)
         appLayout.addView(toolbarScroll,
-            LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 44))
+            LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 42))
+        appLayout.addView(addressRow,
+            LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 54))
+        appLayout.addView(progressBar)
         appLayout.addView(settingsScroll)
         appLayout.addView(webContainer,
             LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
@@ -200,27 +213,13 @@ class MainActivity : Activity() {
 
     private fun updateLayoutForOrientation(orientation: Int) {
         val landscape = orientation == Configuration.ORIENTATION_LANDSCAPE
-        // Keep the address bar available in both orientations. In landscape,
-        // remove the secondary settings strip to give the webpage more height.
         addressRow.visibility = if (fullscreen) View.GONE else View.VISIBLE
-        settingsScroll.visibility =
-            if (fullscreen || landscape) View.GONE else View.VISIBLE
         toolbarScroll.visibility = if (fullscreen) View.GONE else View.VISIBLE
-
-        val addressHeight = if (landscape) 40 else 48
-        val addressParams = addressBar.layoutParams as LinearLayout.LayoutParams
-        addressParams.height = addressHeight
-        addressBar.layoutParams = addressParams
-
-        addressRow.setPadding(4, if (landscape) 1 else 3, 4, if (landscape) 1 else 3)
+        settingsScroll.visibility = View.GONE
         toolbarScroll.layoutParams = LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT,
-            if (landscape) 38 else 44
+            ViewGroup.LayoutParams.MATCH_PARENT, if (landscape) 36 else 42
         )
-        settingsScroll.layoutParams = LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT,
-            if (landscape) 0 else ViewGroup.LayoutParams.WRAP_CONTENT
-        )
+        addressRow.setPadding(6, if (landscape) 2 else 5, 6, if (landscape) 2 else 5)
         addressBar.textSize = if (landscape) 13f else 14f
     }
 
@@ -243,9 +242,141 @@ class MainActivity : Activity() {
     private fun openNewTab(url: String) {
         val view = WebView(this)
         configureWebView(view)
-        tabs.add(BrowserTab(view))
+        val isNewTab = url == NEW_TAB_URL
+        tabs.add(BrowserTab(view, isNewTab = isNewTab))
         switchToTab(tabs.lastIndex)
-        view.loadUrl(url)
+        if (isNewTab) {
+            view.loadDataWithBaseURL(
+                "https://winbrowser.local/",
+                newTabHtml(),
+                "text/html",
+                "UTF-8",
+                null
+            )
+        } else {
+            view.loadUrl(url)
+        }
+        renderTabStrip()
+    }
+
+    private fun newTabHtml(): String = """
+        <!doctype html>
+        <html lang="ja">
+        <head>
+          <meta charset="utf-8">
+          <meta name="viewport" content="width=device-width, initial-scale=1">
+          <title>新しいタブ - WinBrowser</title>
+          <style>
+            * { box-sizing: border-box; }
+            body {
+              margin: 0; min-height: 100vh; color: #202124;
+              font-family: Arial, "Noto Sans JP", sans-serif;
+              background: #f8fafd;
+            }
+            .page { max-width: 1050px; margin: 0 auto; padding: 9vh 28px 50px; }
+            .brand { text-align: center; font-size: 34px; font-weight: 500;
+              letter-spacing: -1.5px; margin: 0 0 34px; color: #3c4043; }
+            .brand span { color: #4285f4; }
+            form { max-width: 680px; margin: 0 auto; }
+            .search {
+              display: flex; align-items: center; gap: 12px; background: white;
+              border: 1px solid #dfe3eb; border-radius: 32px; padding: 0 22px;
+              height: 58px; box-shadow: 0 2px 8px #20212412;
+            }
+            .search:focus-within { box-shadow: 0 2px 12px #20212424; }
+            input { border: 0; outline: 0; flex: 1; min-width: 0;
+              font-size: 16px; background: transparent; color: #202124; }
+            .shortcuts { display: flex; justify-content: center; flex-wrap: wrap;
+              gap: 18px; margin: 38px auto 0; max-width: 760px; }
+            a.shortcut { width: 112px; padding: 14px 8px; text-align: center;
+              text-decoration: none; color: #3c4043; border-radius: 12px; }
+            a.shortcut:hover { background: #edf1f8; }
+            .bubble { width: 48px; height: 48px; border-radius: 50%;
+              display: grid; place-items: center; margin: 0 auto 9px;
+              background: #e8eefb; color: #1a73e8; font-size: 21px; font-weight: 600; }
+            .name { font-size: 13px; overflow-wrap: anywhere; }
+            .section { margin: 58px auto 0; max-width: 760px; color: #5f6368;
+              font-size: 14px; }
+            .cards { display: grid; grid-template-columns: repeat(auto-fit,minmax(210px,1fr));
+              gap: 14px; margin-top: 14px; }
+            .card { background: white; border: 1px solid #e5e8ef;
+              border-radius: 14px; padding: 18px; min-height: 90px; }
+            .card b { display: block; color: #3c4043; margin-bottom: 7px; }
+            @media (max-width: 600px) {
+              .page { padding: 9vh 16px 30px; }
+              .brand { font-size: 29px; margin-bottom: 28px; }
+              .shortcuts { gap: 6px; margin-top: 24px; }
+              a.shortcut { width: 92px; }
+              .section { margin-top: 34px; }
+            }
+          </style>
+        </head>
+        <body>
+          <main class="page">
+            <h1 class="brand"><span>W</span>inBrowser</h1>
+            <form onsubmit="event.preventDefault(); const q=this.q.value.trim(); if(q) location.href='https://www.google.com/search?q='+encodeURIComponent(q);">
+              <div class="search"><span>⌕</span>
+                <input name="q" type="search" autocomplete="off"
+                  placeholder="Google で検索または URL を入力" aria-label="検索">
+                <span>⌕</span>
+              </div>
+            </form>
+            <nav class="shortcuts" aria-label="ショートカット">
+              <a class="shortcut" href="https://www.google.com/"><span class="bubble">G</span><span class="name">Google</span></a>
+              <a class="shortcut" href="https://github.com/"><span class="bubble">⌘</span><span class="name">GitHub</span></a>
+              <a class="shortcut" href="https://www.yahoo.co.jp/"><span class="bubble">Y</span><span class="name">Yahoo! JAPAN</span></a>
+              <a class="shortcut" href="https://tver.jp/"><span class="bubble">T</span><span class="name">TVer</span></a>
+              <a class="shortcut" href="https://x.com/"><span class="bubble">X</span><span class="name">X</span></a>
+              <a class="shortcut" href="https://www.wikipedia.org/"><span class="bubble">W</span><span class="name">Wikipedia</span></a>
+            </nav>
+            <section class="section">
+              <b>WinBrowser</b>
+              <div class="cards">
+                <div class="card"><b>デスクトップ表示</b>PC向けレイアウトでWebサイトを表示します。</div>
+                <div class="card"><b>プライベートな設定</b>Cookieや閲覧データはメニューから管理できます。</div>
+              </div>
+            </section>
+          </main>
+        </body>
+        </html>
+    """.trimIndent()
+
+    private fun renderTabStrip() {
+        val strip = (toolbarScroll.getChildAt(0) as? LinearLayout) ?: return
+        strip.removeAllViews()
+        tabs.forEachIndexed { index, tab ->
+            val label = (tab.title.takeIf { !tab.isNewTab && it.isNotBlank() } ?: "新しいタブ")
+                .take(18)
+            val item = Button(this).apply {
+                text = label
+                textSize = 11f
+                isAllCaps = false
+                minWidth = 100
+                setPadding(10, 0, 10, 0)
+                setBackgroundColor(
+                    if (index == currentTabIndex) android.graphics.Color.WHITE
+                    else android.graphics.Color.rgb(210, 217, 231)
+                )
+                setOnClickListener { switchToTab(index) }
+                setOnLongClickListener {
+                    if (tabs.size > 1) {
+                        currentTabIndex = index
+                        closeCurrentTab()
+                        renderTabStrip()
+                    }
+                    true
+                }
+            }
+            strip.addView(item, LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, 36
+            ).apply { setMargins(2, 0, 2, 0) })
+        }
+        val plus = Button(this).apply {
+            text = "+"
+            textSize = 18f
+            setOnClickListener { openNewTab(NEW_TAB_URL) }
+        }
+        strip.addView(plus, LinearLayout.LayoutParams(44, 36))
     }
 
     @SuppressLint("SetJavaScriptEnabled")
@@ -282,7 +413,7 @@ class MainActivity : Activity() {
             ) {
                 updateTab(view, url, view.title)
                 if (view == currentWebView) {
-                    addressBar.setText(url)
+                    addressBar.setText(if (tabs.firstOrNull { it.webView == view }?.isNewTab == true) "" else url)
                     progressBar.visibility = View.VISIBLE
                 }
             }
@@ -290,11 +421,14 @@ class MainActivity : Activity() {
             override fun onPageFinished(view: WebView, url: String) {
                 updateTab(view, url, view.title)
                 if (view == currentWebView) {
-                    addressBar.setText(url)
+                    addressBar.setText(if (tabs.firstOrNull { it.webView == view }?.isNewTab == true) "" else url)
                     progressBar.visibility = View.GONE
                 }
                 if (javascriptEnabled && windowsUA) injectWindowsProperties(view)
-                addHistory(view.title ?: url, url)
+                if (tabs.firstOrNull { it.webView == view }?.isNewTab != true && !url.contains("winbrowser.local")) {
+                    addHistory(view.title ?: url, url)
+                }
+                renderTabStrip()
             }
 
             override fun onReceivedSslError(
@@ -382,7 +516,9 @@ class MainActivity : Activity() {
             ViewGroup.LayoutParams.MATCH_PARENT,
             ViewGroup.LayoutParams.MATCH_PARENT
         ))
-        addressBar.setText(view.url ?: "")
+        addressBar.setText(if (tabs[index].isNewTab) "" else (view.url ?: ""))
+        addressBar.hint = if (tabs[index].isNewTab) "Google で検索または URL を入力" else ""
+        renderTabStrip()
         title = view.title ?: "WinBrowser"
         progressBar.visibility = View.GONE
     }
@@ -399,7 +535,7 @@ class MainActivity : Activity() {
         AlertDialog.Builder(this)
             .setTitle("タブ (" + tabs.size + ")")
             .setItems(labels) { _, which -> switchToTab(which) }
-            .setPositiveButton("新しいタブ") { _, _ -> openNewTab(HOME_URL) }
+            .setPositiveButton("新しいタブ") { _, _ -> openNewTab(NEW_TAB_URL) }
             .setNeutralButton("現在のタブを閉じる") { _, _ -> closeCurrentTab() }
             .setNegativeButton("閉じる", null)
             .show()
@@ -591,31 +727,42 @@ class MainActivity : Activity() {
 
     private fun showMenu() {
         val items = arrayOf(
-            "ブックマーク", "閲覧履歴", "URLをコピー",
+            "新しいタブ", "ブックマーク", "閲覧履歴", "URLをコピー",
+            "PC表示の切り替え", "User-Agent切り替え", "JavaScript切り替え",
+            "ページ内検索", "共有", "全画面表示",
             "Cookieの許可切り替え", "キャッシュ削除",
-            "Cookie・サイトデータ削除", "ダウンロード一覧",
-            "ホームページ"
+            "Cookie・サイトデータ削除", "ダウンロード一覧", "ホームページ"
         )
         AlertDialog.Builder(this)
             .setTitle("WinBrowser")
             .setItems(items) { _, which ->
                 when (which) {
-                    0 -> showBookmarks()
-                    1 -> showHistory()
-                    2 -> copyUrl()
-                    3 -> {
+                    0 -> openNewTab(NEW_TAB_URL)
+                    1 -> showBookmarks()
+                    2 -> showHistory()
+                    3 -> copyUrl()
+                    4 -> {
+                        desktopMode = !desktopMode; saveSettings(); applySettings(); currentWebView?.reload()
+                        toast("PC表示: " + if (desktopMode) "ON" else "OFF")
+                    }
+                    5 -> showUaDialog()
+                    6 -> { javascriptEnabled = !javascriptEnabled; saveSettings(); applySettings(); currentWebView?.reload() }
+                    7 -> showFindDialog()
+                    8 -> sharePage()
+                    9 -> toggleFullscreen()
+                    10 -> {
                         cookiesEnabled = !cookiesEnabled
                         CookieManager.getInstance().setAcceptCookie(cookiesEnabled)
                         saveSettings()
                         toast("Cookie: " + if (cookiesEnabled) "許可" else "拒否")
                     }
-                    4 -> {
+                    11 -> {
                         tabs.forEach { it.webView.clearCache(true) }
                         toast("キャッシュを削除しました")
                     }
-                    5 -> confirmClearSiteData()
-                    6 -> openDownloads()
-                    7 -> currentWebView?.loadUrl(HOME_URL)
+                    12 -> confirmClearSiteData()
+                    13 -> openDownloads()
+                    14 -> currentWebView?.loadUrl(HOME_URL)
                 }
             }
             .setNegativeButton("閉じる", null)
@@ -680,7 +827,7 @@ class MainActivity : Activity() {
         fullscreen = !fullscreen
         addressRow.visibility = if (fullscreen) View.GONE else View.VISIBLE
         toolbarScroll.visibility = if (fullscreen) View.GONE else View.VISIBLE
-        settingsScroll.visibility = if (fullscreen) View.GONE else View.VISIBLE
+        settingsScroll.visibility = View.GONE
         progressBar.visibility = if (fullscreen) View.GONE else View.VISIBLE
         applyFullscreenSystemUi(fullscreen)
     }
@@ -731,7 +878,7 @@ class MainActivity : Activity() {
             fullscreen = false
             addressRow.visibility = View.VISIBLE
             toolbarScroll.visibility = View.VISIBLE
-            settingsScroll.visibility = View.VISIBLE
+            settingsScroll.visibility = View.GONE
             progressBar.visibility = View.GONE
             applyFullscreenSystemUi(false)
             return
