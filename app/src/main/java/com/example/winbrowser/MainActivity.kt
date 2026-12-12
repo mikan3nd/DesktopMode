@@ -731,7 +731,7 @@ class MainActivity : Activity() {
             "PC表示の切り替え", "User-Agent切り替え", "JavaScript切り替え",
             "ページ内検索", "共有", "全画面表示",
             "Cookieの許可切り替え", "キャッシュ削除",
-            "Cookie・サイトデータ削除", "ダウンロード一覧", "ホームページ"
+            "Cookie・サイトデータ削除", "ダウンロード一覧", "ホームページ", "WinBrowserについて"
         )
         AlertDialog.Builder(this)
             .setTitle("WinBrowser")
@@ -763,6 +763,11 @@ class MainActivity : Activity() {
                     12 -> confirmClearSiteData()
                     13 -> openDownloads()
                     14 -> currentWebView?.loadUrl(HOME_URL)
+                    15 -> AlertDialog.Builder(this)
+                        .setTitle("WinBrowserについて")
+                        .setMessage("WinBrowser\\n開発者: mikan3nd\\nパッケージ: com.mikan3nd.winbrowser")
+                        .setPositiveButton("閉じる", null)
+                        .show()
                 }
             }
             .setNegativeButton("閉じる", null)
