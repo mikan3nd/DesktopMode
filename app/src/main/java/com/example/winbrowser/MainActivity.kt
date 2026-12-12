@@ -91,8 +91,28 @@ class MainActivity : Activity() {
         javascriptEnabled = prefs.getBoolean("javascript", true)
         cookiesEnabled = prefs.getBoolean("cookies", true)
         window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
-        buildInterface()
-        openNewTab(HOME_URL)
+        try {
+            buildInterface()
+            openNewTab(HOME_URL)
+        } catch (error: Throwable) {
+            showStartupError(error)
+        }
+    }
+
+    private fun showStartupError(error: Throwable) {
+        val details = android.util.Log.getStackTraceString(error)
+        android.util.Log.e("WinBrowser", "Startup failed", error)
+        val message = android.widget.TextView(this).apply {
+            text = "WinBrowserを起動できませんでした。\\n\\n" +
+                error.javaClass.simpleName + ": " + (error.message ?: "詳細なし") +
+                "\\n\\n開発者にこの画面の内容を送ってください。\\n\\n" + details
+            textSize = 14f
+            setTextIsSelectable(true)
+            setPadding(24, 32, 24, 32)
+        }
+        setContentView(android.widget.ScrollView(this).apply {
+            addView(message)
+        })
     }
 
     private fun buildInterface() {
@@ -240,7 +260,12 @@ class MainActivity : Activity() {
 
     @SuppressLint("SetJavaScriptEnabled")
     private fun openNewTab(url: String) {
-        val view = WebView(this)
+        val view = try {
+            WebView(this)
+        } catch (error: Throwable) {
+            showStartupError(error)
+            return
+        }
         configureWebView(view)
         val isNewTab = url == NEW_TAB_URL
         tabs.add(BrowserTab(view, isNewTab = isNewTab))
