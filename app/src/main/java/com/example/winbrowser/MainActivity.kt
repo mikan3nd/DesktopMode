@@ -356,21 +356,26 @@ class MainActivity : Activity() {
           <title>新しいタブ - WinBrowser</title>
           <style>
             * { box-sizing: border-box; }
+            html { min-width: 0; overflow-x: hidden; }
             body {
-              margin: 0; min-height: 100vh; color: #172033;
+              margin: 0; min-height: 100vh; min-height: 100dvh; color: #172033;
               font-family: Inter, Arial, "Noto Sans JP", sans-serif;
               background: radial-gradient(ellipse at 50% 0%, #e6efff 0, #f7f9fd 48%, #f7f9fd 100%);
             }
             .page { width: 100%; max-width: 980px; margin: 0 auto;
-              padding: clamp(38px, 9vh, 92px) clamp(16px, 5vw, 40px) 48px; }
+              min-height: 100vh; min-height: 100dvh;
+              padding: clamp(24px, 7vh, 72px) clamp(16px, 5vw, 40px) 32px; }
             .brand { text-align: center; font-size: clamp(30px, 7vw, 48px); font-weight: 650;
               letter-spacing: -1.8px; margin: 0 0 9px; color: #1d2a43; }
             .brand span { color: #3978e8; }
-            .tagline { text-align: center; margin: 0 0 24px; color: #71809a;
+            .tagline { max-width: 100%; padding: 0 8px; text-align: center; margin: 0 0 20px; color: #71809a;
               font-size: 13px; letter-spacing: .15px; }
             .clock { display: flex; align-items: center; justify-content: center;
-              gap: 9px; margin: 0 0 26px; color: #7888a2; font-size: 12px; }
-            .clock-time { color: #34435d; font-size: 14px; font-weight: 650; }
+              flex-wrap: wrap; max-width: 100%; gap: 6px 9px; margin: 0 0 22px;
+              color: #7888a2; font-size: 12px; text-align: center; }
+            .clock-time { flex: 0 0 auto; white-space: nowrap;
+              color: #34435d; font-size: 14px; font-weight: 650; }
+            #local-date { min-width: 0; max-width: 100%; overflow-wrap: anywhere; }
             form { width: 100%; max-width: 690px; margin: 0 auto; }
             .search {
               display: flex; align-items: center; gap: 12px; background: rgba(255,255,255,.94);
@@ -386,6 +391,7 @@ class MainActivity : Activity() {
               display: grid; place-items: center; color: white; background: #3978e8; }
             .search-action svg { width: 17px; height: 17px; }
             .section-title { display: flex; align-items: center; justify-content: space-between;
+              width: 100%; max-width: 690px; min-width: 0; margin: 30px auto 0;
               color: #34435d; font-size: 13px; font-weight: 650; }
             .shortcuts { display: grid; grid-template-columns: repeat(3,minmax(0,1fr));
               gap: 8px; margin: 10px auto 0; max-width: 690px; }
@@ -410,8 +416,27 @@ class MainActivity : Activity() {
               border-radius: 16px; padding: 17px; min-height: 88px; line-height: 1.55; }
             .card b { display: block; color: #34435d; margin-bottom: 5px; }
             @media (min-width: 520px) { .shortcuts { grid-template-columns: repeat(6,minmax(0,1fr)); } }
-            @media (max-width: 360px) { .page { padding-left: 12px; padding-right: 12px; }
-              .search { height: 52px; padding: 0 13px; } .bubble { width: 42px; height: 42px; } }
+            @media (max-width: 360px) {
+              .page { padding: 22px 12px 24px; }
+              .tagline { margin-bottom: 15px; }
+              .clock { display: grid; grid-template-columns: minmax(0,1fr); gap: 2px; margin-bottom: 17px; }
+              .clock > [aria-hidden="true"] { display: none; }
+              #local-date { justify-self: center; text-align: center; }
+              .section-title { margin-top: 22px; }
+              .section { margin-top: 28px; }
+              .search { height: 52px; padding: 0 13px; }
+              .bubble { width: 42px; height: 42px; }
+            }
+            @media (orientation: landscape) and (max-height: 500px) {
+              .page { padding-top: 12px; padding-bottom: 18px; }
+              .brand { font-size: clamp(26px, 5vw, 36px); margin-bottom: 4px; }
+              .tagline { margin-bottom: 10px; }
+              .clock { gap: 4px 8px; margin-bottom: 12px; }
+              .section-title { margin-top: 16px; }
+              .section { margin-top: 18px; }
+              .cards { gap: 8px; margin-top: 8px; }
+              .card { min-height: 0; padding: 12px; }
+            }
             @media (prefers-color-scheme: dark) {
               body { color: #e7ecf5; background: radial-gradient(ellipse at 50% 0%, #1d2a42, #111827 70%); }
               .brand { color: #eef3fc; } .tagline,.section,.clock { color: #a5b1c5; }
@@ -438,7 +463,7 @@ class MainActivity : Activity() {
                 <button class="search-action" type="submit" aria-label="検索"><svg viewBox="0 0 24 24" fill="none"><path d="M5 12h13m-5-5 5 5-5 5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
               </div>
             </form>
-            <div class="section-title" style="max-width:690px;margin:30px auto 0"><span>よく見るサイト</span><span style="font-size:11px;font-weight:400;color:#8290a7">クイックアクセス</span></div>
+            <div class="section-title"><span>よく見るサイト</span><span style="font-size:11px;font-weight:400;color:#8290a7">クイックアクセス</span></div>
             <nav class="shortcuts" aria-label="ショートカット">
               <a class="shortcut" href="https://www.google.com/"><span class="bubble">G</span><span class="name">Google</span></a>
               <a class="shortcut" href="https://github.com/"><span class="bubble">GH</span><span class="name">GitHub</span></a>

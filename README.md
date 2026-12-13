@@ -21,7 +21,7 @@ WinBrowser is an Android WebView-based browser project. Debug APKs are signed au
 - Tabs closed individually or by the close-all action can be reopened from the recent-closed list (up to ten entries during the current session).
 - With a hardware keyboard, shortcuts include Ctrl+L/T/W/R/F/D/P/G, Ctrl+Shift+T/G, Ctrl+Plus/Minus/0, and Alt+Left/Right.
 - File upload requests use the website's accepted file types and multiple-selection setting. The Cookie preference also controls third-party cookies.
-- The native toolbar uses density-independent sizing, a blue-accent theme, larger search area, and modern touch feedback. The new-tab page includes a live clock, quick links, responsive layout, and dark-mode styling.
+- The native toolbar uses density-independent sizing, a blue-accent theme, larger search area, and modern touch feedback. The new-tab page includes a live clock, quick links, and dark-mode styling; on narrow screens the clock/date stack, while short landscape layouts reduce vertical spacing so content does not overlap.
 
 ## Build
 
