@@ -46,10 +46,13 @@ class MainActivity : Activity() {
     companion object {
         private const val HOME_URL = "https://www.google.com"
         private const val NEW_TAB_URL = "about:winbrowser-newtab"
+        private const val NEW_TAB_BASE_URL = "https://winbrowser.local/"
         private const val FILE_CHOOSER_REQUEST = 4101
         private const val SESSION_KEY = "open_tabs"
         private const val MAX_RESTORED_TABS = 8
         private const val MAX_RECENTLY_CLOSED_TABS = 10
+        private val SEARCH_ENGINES = listOf("Google", "Bing", "DuckDuckGo", "Yahoo! JAPAN")
+        private val SEARCH_ENGINE_IDS = listOf("google", "bing", "duckduckgo", "yahoo")
     }
 
     private data class BrowserTab(
@@ -81,6 +84,8 @@ class MainActivity : Activity() {
     private var javascriptEnabled = true
     private var cookiesEnabled = true
     private var fullscreen = false
+    private var searchEngine = "google"
+    private var defaultTextZoom = 100
 
     private val prefs by lazy {
         getSharedPreferences("winbrowser_settings", Context.MODE_PRIVATE)
@@ -94,6 +99,9 @@ class MainActivity : Activity() {
         windowsUA = prefs.getBoolean("windows_ua", true)
         javascriptEnabled = prefs.getBoolean("javascript", true)
         cookiesEnabled = prefs.getBoolean("cookies", true)
+        searchEngine = prefs.getString("search_engine", "google")
+            ?.takeIf { it in SEARCH_ENGINE_IDS } ?: "google"
+        defaultTextZoom = prefs.getInt("text_zoom", 100).coerceIn(60, 200)
         window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
         try {
             buildInterface()
@@ -322,17 +330,21 @@ class MainActivity : Activity() {
         tabs.add(BrowserTab(view, isNewTab = isNewTab))
         switchToTab(tabs.lastIndex)
         if (isNewTab) {
-            view.loadDataWithBaseURL(
-                "https://winbrowser.local/",
-                newTabHtml(),
-                "text/html",
-                "UTF-8",
-                null
-            )
+            loadNewTabPage(view)
         } else {
             view.loadUrl(url)
         }
         renderTabStrip()
+    }
+
+    private fun loadNewTabPage(view: WebView) {
+        view.loadDataWithBaseURL(
+            NEW_TAB_BASE_URL,
+            newTabHtml(),
+            "text/html",
+            "UTF-8",
+            null
+        )
     }
 
     private fun newTabHtml(): String = """
@@ -454,6 +466,8 @@ class MainActivity : Activity() {
         </body>
         </html>
     """.trimIndent()
+        .replace("https://www.google.com/search?q=", searchUrlPrefix())
+        .replace("Google で検索または URL を入力", "${searchEngineName()} で検索または URL を入力")
 
     private fun renderTabStrip() {
         val strip = (toolbarScroll.getChildAt(0) as? LinearLayout) ?: return
@@ -513,6 +527,7 @@ class MainActivity : Activity() {
             userAgentString = if (windowsUA) buildWindowsUserAgent()
                 else WebSettings.getDefaultUserAgent(this@MainActivity)
             javaScriptEnabled = javascriptEnabled
+            textZoom = defaultTextZoom
             domStorageEnabled = true
             databaseEnabled = true
             setSupportMultipleWindows(true)
@@ -696,6 +711,9 @@ class MainActivity : Activity() {
 
     private fun updateTab(view: WebView, url: String?, titleText: String?) {
         val tab = tabs.firstOrNull { it.webView == view } ?: return
+        if (tab.isNewTab && url?.startsWith("http") == true && !url.startsWith(NEW_TAB_BASE_URL)) {
+            tab.isNewTab = false
+        }
         tab.url = url ?: tab.url
         tab.title = titleText?.takeIf { it.isNotBlank() } ?: tab.url
     }
@@ -753,13 +771,7 @@ class MainActivity : Activity() {
         if (tabs.isEmpty()) return
         val currentIndex = currentTabIndex.coerceIn(0, tabs.lastIndex)
         val removed = tabs[currentIndex]
-        val closedUrl = if (removed.isNewTab) NEW_TAB_URL else
-            (removed.webView.url?.takeIf { it.startsWith("http://") || it.startsWith("https://") }
-                ?: removed.url.ifBlank { HOME_URL })
-        recentlyClosedTabs.add(0, ClosedTab(closedUrl, removed.title, removed.isNewTab))
-        while (recentlyClosedTabs.size > MAX_RECENTLY_CLOSED_TABS) {
-            recentlyClosedTabs.removeAt(recentlyClosedTabs.lastIndex)
-        }
+        rememberClosedTab(removed)
         tabs.removeAt(currentIndex)
         webContainer.removeView(removed.webView)
         removed.webView.stopLoading()
@@ -768,6 +780,17 @@ class MainActivity : Activity() {
             currentTabIndex = -1
             openNewTab(NEW_TAB_URL)
         } else switchToTab((currentIndex - 1).coerceAtLeast(0))
+    }
+
+    private fun rememberClosedTab(tab: BrowserTab) {
+        val url = if (tab.isNewTab) NEW_TAB_URL else
+            (tab.webView.url?.takeIf { it.startsWith("http://") || it.startsWith("https://") }
+                ?: tab.url.takeIf { it.startsWith("http://") || it.startsWith("https://") }
+                ?: HOME_URL)
+        recentlyClosedTabs.add(0, ClosedTab(url, tab.title, tab.isNewTab))
+        while (recentlyClosedTabs.size > MAX_RECENTLY_CLOSED_TABS) {
+            recentlyClosedTabs.removeAt(recentlyClosedTabs.lastIndex)
+        }
     }
 
     private fun showRecentlyClosedTabs() {
@@ -794,6 +817,9 @@ class MainActivity : Activity() {
             .setTitle("すべてのタブを閉じる")
             .setMessage("開いているタブをすべて閉じて、新しいタブを開きます。")
             .setPositiveButton("すべて閉じる") { _, _ ->
+                tabs.filterIndexed { index, _ -> index != currentTabIndex }
+                    .forEach(::rememberClosedTab)
+                currentTab?.let(::rememberClosedTab)
                 webContainer.removeAllViews()
                 tabs.forEach {
                     it.webView.stopLoading()
@@ -808,14 +834,19 @@ class MainActivity : Activity() {
             .show()
     }
 
-    // Keep all website navigation inside this WebView. Never hand links to Android apps.
     private fun handleUrl(uri: Uri): Boolean {
         val scheme = uri.scheme?.lowercase()
         return when (scheme) {
             "http", "https" -> false
+            "mailto", "tel", "sms", "smsto", "geo" -> {
+                try {
+                    startActivity(Intent(Intent.ACTION_VIEW, uri))
+                } catch (_: Exception) {
+                    toast("このリンクを開けるアプリがありません")
+                }
+                true
+            }
             else -> {
-                // Blocks intent://, market://, tel:, mailto:, app-specific schemes,
-                // and any other external protocol instead of launching another app.
                 toast("外部アプリへの移動はブロックしました")
                 true
             }
@@ -833,9 +864,36 @@ class MainActivity : Activity() {
         val target = if (isUrl) {
             if (input.startsWith("http://", true) ||
                 input.startsWith("https://", true)) input else "https://" + input
-        } else "https://www.google.com/search?q=" + Uri.encode(input)
+        } else searchUrlPrefix() + Uri.encode(input)
         currentWebView?.loadUrl(target)
         addressBar.clearFocus()
+    }
+
+    private fun searchUrlPrefix(): String = when (searchEngine) {
+        "bing" -> "https://www.bing.com/search?q="
+        "duckduckgo" -> "https://duckduckgo.com/?q="
+        "yahoo" -> "https://search.yahoo.co.jp/search?p="
+        else -> "https://www.google.com/search?q="
+    }
+
+    private fun searchEngineName(): String {
+        val index = SEARCH_ENGINE_IDS.indexOf(searchEngine).coerceAtLeast(0)
+        return SEARCH_ENGINES[index]
+    }
+
+    private fun showSearchEngineDialog() {
+        val selected = SEARCH_ENGINE_IDS.indexOf(searchEngine).coerceAtLeast(0)
+        AlertDialog.Builder(this)
+            .setTitle("検索エンジン")
+            .setSingleChoiceItems(SEARCH_ENGINES.toTypedArray(), selected) { dialog, which ->
+                searchEngine = SEARCH_ENGINE_IDS[which]
+                saveSettings()
+                currentTab?.takeIf { it.isNewTab }?.let { loadNewTabPage(it.webView) }
+                dialog.dismiss()
+                toast("検索エンジン: ${searchEngineName()}")
+            }
+            .setNegativeButton("閉じる", null)
+            .show()
     }
 
     private fun applySettings() {
@@ -868,6 +926,8 @@ class MainActivity : Activity() {
             .putBoolean("windows_ua", windowsUA)
             .putBoolean("javascript", javascriptEnabled)
             .putBoolean("cookies", cookiesEnabled)
+            .putString("search_engine", searchEngine)
+            .putInt("text_zoom", defaultTextZoom)
             .apply()
     }
 
@@ -910,7 +970,7 @@ class MainActivity : Activity() {
             data.optJSONObject(it)?.optString("url") == url
         }
         if (!exists) {
-            data.put(JSONObject().put("title", view.title ?: url).put("url", url))
+            data.put(JSONObject().put("title", view.title?.takeIf { it.isNotBlank() } ?: url).put("url", url))
             writeArray("bookmarks", data)
         }
         toast("ブックマークに保存しました")
@@ -919,17 +979,94 @@ class MainActivity : Activity() {
     private fun showBookmarks() {
         val data = readArray("bookmarks")
         if (data.length() == 0) { toast("ブックマークはありません"); return }
-        val entries = (0 until data.length()).mapNotNull { data.optJSONObject(it) }
+        val entries = (0 until data.length()).mapNotNull { index ->
+            data.optJSONObject(index)?.let { index to it }
+        }
         AlertDialog.Builder(this)
             .setTitle("ブックマーク")
-            .setItems(entries.map { it.optString("title") }.toTypedArray()) { _, which ->
-                currentWebView?.loadUrl(entries[which].optString("url"))
+            .setItems(entries.map { it.second.optString("title") }.toTypedArray()) { _, which ->
+                currentWebView?.loadUrl(entries[which].second.optString("url"))
             }
             .setNeutralButton("全削除") { _, _ ->
-                writeArray("bookmarks", JSONArray())
-                toast("ブックマークを削除しました")
+                AlertDialog.Builder(this)
+                    .setTitle("ブックマークをすべて削除")
+                    .setMessage("保存したブックマークをすべて削除します。")
+                    .setPositiveButton("削除") { _, _ ->
+                        writeArray("bookmarks", JSONArray())
+                        toast("ブックマークを削除しました")
+                    }
+                    .setNegativeButton("キャンセル", null)
+                    .show()
+            }
+            .setPositiveButton("管理") { _, _ -> showBookmarkManager() }
+            .setNegativeButton("閉じる", null)
+            .show()
+    }
+
+    private fun showBookmarkManager() {
+        val data = readArray("bookmarks")
+        val entries = (0 until data.length()).mapNotNull { index ->
+            data.optJSONObject(index)?.let { index to it }
+        }
+        if (entries.isEmpty()) { toast("ブックマークはありません"); return }
+        AlertDialog.Builder(this)
+            .setTitle("管理するブックマークを選択")
+            .setItems(entries.map { it.second.optString("title") }.toTypedArray()) { _, which ->
+                showBookmarkActions(entries[which].first)
             }
             .setNegativeButton("閉じる", null)
+            .show()
+    }
+
+    private fun showBookmarkActions(index: Int) {
+        val item = readArray("bookmarks").optJSONObject(index) ?: return
+        val title = item.optString("title", item.optString("url"))
+        AlertDialog.Builder(this)
+            .setTitle(title)
+            .setItems(arrayOf("開く", "名前を変更", "削除")) { _, which ->
+                when (which) {
+                    0 -> currentWebView?.loadUrl(item.optString("url"))
+                    1 -> renameBookmark(index, title)
+                    2 -> confirmDeleteBookmark(index, title)
+                }
+            }
+            .setNegativeButton("キャンセル", null)
+            .show()
+    }
+
+    private fun renameBookmark(index: Int, oldTitle: String) {
+        val input = EditText(this).apply {
+            setSingleLine(true)
+            setText(oldTitle)
+            selectAll()
+        }
+        AlertDialog.Builder(this)
+            .setTitle("ブックマーク名を変更")
+            .setView(input)
+            .setPositiveButton("保存") { _, _ ->
+                val data = readArray("bookmarks")
+                data.optJSONObject(index)?.put("title", input.text.toString().trim().ifBlank { oldTitle })
+                writeArray("bookmarks", data)
+                toast("名前を更新しました")
+            }
+            .setNegativeButton("キャンセル", null)
+            .show()
+    }
+
+    private fun confirmDeleteBookmark(index: Int, title: String) {
+        AlertDialog.Builder(this)
+            .setTitle("ブックマークを削除")
+            .setMessage("「$title」を削除しますか？")
+            .setPositiveButton("削除") { _, _ ->
+                val data = readArray("bookmarks")
+                val updated = JSONArray()
+                for (i in 0 until data.length()) {
+                    if (i != index) data.optJSONObject(i)?.let { updated.put(it) }
+                }
+                writeArray("bookmarks", updated)
+                toast("ブックマークを削除しました")
+            }
+            .setNegativeButton("キャンセル", null)
             .show()
     }
 
@@ -994,14 +1131,17 @@ class MainActivity : Activity() {
     }
 
     private fun adjustTextZoom(delta: Int) {
-        val view = currentWebView ?: return
-        val zoom = (view.settings.textZoom + delta).coerceIn(60, 200)
-        view.settings.textZoom = zoom
+        val zoom = (defaultTextZoom + delta).coerceIn(60, 200)
+        defaultTextZoom = zoom
+        tabs.forEach { it.webView.settings.textZoom = zoom }
+        prefs.edit().putInt("text_zoom", zoom).apply()
         toast("文字サイズ: ${zoom}%")
     }
 
     private fun resetTextZoom() {
-        currentWebView?.settings?.textZoom = 100
+        defaultTextZoom = 100
+        tabs.forEach { it.webView.settings.textZoom = 100 }
+        prefs.edit().putInt("text_zoom", 100).apply()
         toast("文字サイズを標準に戻しました")
     }
 
@@ -1060,7 +1200,8 @@ class MainActivity : Activity() {
         val items = arrayOf(
             "PC表示: " + if (desktopMode) "オン" else "オフ",
             "User-Agentを切り替え",
-            "JavaScript: " + if (javascriptEnabled) "オン" else "オフ"
+            "JavaScript: " + if (javascriptEnabled) "オン" else "オフ",
+            "検索エンジン: ${searchEngineName()}"
         )
         AlertDialog.Builder(this)
             .setTitle("表示・ブラウザ設定")
@@ -1081,6 +1222,7 @@ class MainActivity : Activity() {
                         currentWebView?.reload()
                         toast("JavaScript: " + if (javascriptEnabled) "ON" else "OFF")
                     }
+                    3 -> showSearchEngineDialog()
                 }
             }
             .setNegativeButton("閉じる", null)
@@ -1160,16 +1302,17 @@ class MainActivity : Activity() {
     private fun confirmClearSiteData() {
         AlertDialog.Builder(this)
             .setTitle("サイトデータを削除")
-            .setMessage("Cookieとキャッシュを削除します。ログイン状態が解除される場合があります。")
+            .setMessage("Cookie、キャッシュ、フォームデータ、Web Storageを削除します。ログイン状態が解除される場合があります。")
             .setPositiveButton("削除") { _, _ ->
                 CookieManager.getInstance().removeAllCookies {
                     CookieManager.getInstance().flush()
+                    android.webkit.WebStorage.getInstance().deleteAllData()
+                    runOnUiThread { toast("サイトデータを削除しました") }
                 }
                 tabs.forEach {
                     it.webView.clearCache(true)
                     it.webView.clearFormData()
                 }
-                toast("サイトデータを削除しました")
             }
             .setNegativeButton("キャンセル", null)
             .show()
