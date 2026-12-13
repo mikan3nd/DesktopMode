@@ -13,6 +13,7 @@ import android.net.http.SslError
 import android.os.Bundle
 import android.content.res.Configuration
 import android.os.Environment
+import android.os.Message
 import android.view.Gravity
 import android.view.KeyEvent
 import android.view.View
@@ -45,10 +46,6 @@ class MainActivity : Activity() {
     companion object {
         private const val HOME_URL = "https://www.google.com"
         private const val NEW_TAB_URL = "about:winbrowser-newtab"
-        private const val WINDOWS_UA =
-            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) " +
-            "AppleWebKit/537.36 (KHTML, like Gecko) " +
-            "Chrome/131.0.0.0 Safari/537.36"
         private const val FILE_CHOOSER_REQUEST = 4101
     }
 
@@ -120,20 +117,23 @@ class MainActivity : Activity() {
         root = FrameLayout(this)
         appLayout = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setBackgroundColor(android.graphics.Color.rgb(241, 243, 249))
+            setBackgroundColor(android.graphics.Color.rgb(246, 248, 252))
         }
         progressBar = ProgressBar(this, null,
             android.R.attr.progressBarStyleHorizontal).apply {
             max = 100
             visibility = View.GONE
+            progressTintList = android.content.res.ColorStateList.valueOf(
+                android.graphics.Color.rgb(65, 119, 221)
+            )
         }
 
         // Chrome-like desktop tab strip.
         val tabStrip = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(8, 4, 8, 2)
-            setBackgroundColor(android.graphics.Color.rgb(222, 227, 238))
+            setPadding(8, 3, 8, 3)
+            setBackgroundColor(android.graphics.Color.rgb(25, 34, 52))
         }
         addButton(tabStrip, "＋") { openNewTab(NEW_TAB_URL) }
         toolbarScroll = HorizontalScrollView(this).apply {
@@ -143,16 +143,17 @@ class MainActivity : Activity() {
 
         addressBar = EditText(this).apply {
             setSingleLine(true)
-            textSize = 14f
+            textSize = 15f
             hint = "Google で検索または URL を入力"
             imeOptions = EditorInfo.IME_ACTION_GO
-            setPadding(14, 0, 14, 0)
+            setPadding(13, 0, 10, 0)
+            setSelectAllOnFocus(true)
             inputType = android.text.InputType.TYPE_CLASS_TEXT or
                 android.text.InputType.TYPE_TEXT_VARIATION_URI
             background = android.graphics.drawable.GradientDrawable().apply {
-                setColor(android.graphics.Color.WHITE)
-                cornerRadius = 28f
-                setStroke(1, android.graphics.Color.rgb(210, 216, 228))
+                setColor(android.graphics.Color.rgb(246, 248, 252))
+                cornerRadius = 18f
+                setStroke(1, android.graphics.Color.rgb(224, 230, 240))
             }
             setOnEditorActionListener { _, actionId, event ->
                 if (actionId == EditorInfo.IME_ACTION_GO ||
@@ -166,8 +167,8 @@ class MainActivity : Activity() {
         addressRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(8, 5, 8, 5)
-            setBackgroundColor(android.graphics.Color.rgb(232, 236, 245))
+            setPadding(5, 5, 5, 5)
+            setBackgroundColor(android.graphics.Color.WHITE)
             addButton(this, "‹") {
                 currentWebView?.let { if (it.canGoBack()) it.goBack() }
             }
@@ -175,8 +176,8 @@ class MainActivity : Activity() {
                 currentWebView?.let { if (it.canGoForward()) it.goForward() }
             }
             addButton(this, "↻") { currentWebView?.reload() }
-            addView(addressBar, LinearLayout.LayoutParams(0, 42, 1f).apply {
-                setMargins(6, 0, 6, 0)
+            addView(addressBar, LinearLayout.LayoutParams(0, 40, 1f).apply {
+                setMargins(3, 0, 3, 0)
             })
             addButton(this, "★") { addBookmark() }
             addButton(this, "⋮") { showMenu() }
@@ -261,15 +262,21 @@ class MainActivity : Activity() {
     private fun addButton(parent: LinearLayout, label: String, action: () -> Unit) {
         val button = Button(this).apply {
             text = label
-            textSize = 11f
-            minWidth = 48
-            minimumWidth = 48
-            minHeight = 40
-            setPadding(5, 0, 5, 0)
+            textSize = if (label.length > 3) 10f else 17f
+            isAllCaps = false
+            minWidth = 40
+            minimumWidth = 40
+            minHeight = 38
+            setPadding(3, 0, 3, 0)
+            setTextColor(android.graphics.Color.rgb(48, 63, 86))
+            background = android.graphics.drawable.GradientDrawable().apply {
+                setColor(android.graphics.Color.rgb(239, 243, 250))
+                cornerRadius = 13f
+            }
             setOnClickListener { action() }
         }
         parent.addView(button, LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.WRAP_CONTENT, 42
+            ViewGroup.LayoutParams.WRAP_CONTENT, 40
         ))
     }
 
@@ -309,51 +316,58 @@ class MainActivity : Activity() {
           <style>
             * { box-sizing: border-box; }
             body {
-              margin: 0; min-height: 100vh; color: #202124;
-              font-family: Arial, "Noto Sans JP", sans-serif;
-              background: #f8fafd;
+              margin: 0; min-height: 100vh; color: #172033;
+              font-family: Inter, Arial, "Noto Sans JP", sans-serif;
+              background: radial-gradient(ellipse at 50% 0%, #e6efff 0, #f7f9fd 48%, #f7f9fd 100%);
             }
-            .page { max-width: 1050px; margin: 0 auto; padding: 9vh 28px 50px; }
-            .brand { text-align: center; font-size: 34px; font-weight: 500;
-              letter-spacing: -1.5px; margin: 0 0 34px; color: #3c4043; }
-            .brand span { color: #4285f4; }
-            form { max-width: 680px; margin: 0 auto; }
+            .page { width: 100%; max-width: 980px; margin: 0 auto;
+              padding: clamp(38px, 9vh, 92px) clamp(16px, 5vw, 40px) 48px; }
+            .brand { text-align: center; font-size: clamp(30px, 7vw, 48px); font-weight: 650;
+              letter-spacing: -1.8px; margin: 0 0 9px; color: #1d2a43; }
+            .brand span { color: #3978e8; }
+            .tagline { text-align: center; margin: 0 0 30px; color: #71809a;
+              font-size: 13px; letter-spacing: .15px; }
+            form { width: 100%; max-width: 690px; margin: 0 auto; }
             .search {
-              display: flex; align-items: center; gap: 12px; background: white;
-              border: 1px solid #dfe3eb; border-radius: 32px; padding: 0 22px;
-              height: 58px; box-shadow: 0 2px 8px #20212412;
+              display: flex; align-items: center; gap: 12px; background: rgba(255,255,255,.94);
+              border: 1px solid #e0e7f2; border-radius: 20px; padding: 0 17px;
+              height: 58px; box-shadow: 0 8px 28px #27436d12;
             }
-            .search:focus-within { box-shadow: 0 2px 12px #20212424; }
+            .search:focus-within { border-color: #8bb2ff; box-shadow: 0 8px 30px #3978e826; }
             input { border: 0; outline: 0; flex: 1; min-width: 0;
-              font-size: 16px; background: transparent; color: #202124; }
-            .shortcuts { display: flex; justify-content: center; flex-wrap: wrap;
-              gap: 18px; margin: 38px auto 0; max-width: 760px; }
-            a.shortcut { width: 112px; padding: 14px 8px; text-align: center;
-              text-decoration: none; color: #3c4043; border-radius: 12px; }
-            a.shortcut:hover { background: #edf1f8; }
-            .bubble { width: 48px; height: 48px; border-radius: 50%;
+              font-size: 16px; background: transparent; color: #172033; }
+            .shortcuts { display: grid; grid-template-columns: repeat(3,minmax(0,1fr));
+              gap: 8px; margin: 28px auto 0; max-width: 690px; }
+            a.shortcut { min-width: 0; padding: 12px 4px; text-align: center;
+              text-decoration: none; color: #44516a; border-radius: 16px; transition: background .15s, transform .15s; }
+            a.shortcut:hover { background: #eaf0fa; transform: translateY(-2px); }
+            .bubble { width: 46px; height: 46px; border-radius: 15px;
               display: grid; place-items: center; margin: 0 auto 9px;
-              background: #e8eefb; color: #1a73e8; font-size: 21px; font-weight: 600; }
-            .name { font-size: 13px; overflow-wrap: anywhere; }
-            .section { margin: 58px auto 0; max-width: 760px; color: #5f6368;
-              font-size: 14px; }
+              background: linear-gradient(145deg,#e7efff,#dbe8ff); color: #2865c6; font-size: 20px; font-weight: 650; }
+            .name { display: block; font-size: 12px; line-height: 1.35; overflow-wrap: anywhere; }
+            .section { margin: 42px auto 0; max-width: 690px; color: #71809a;
+              font-size: 13px; }
             .cards { display: grid; grid-template-columns: repeat(auto-fit,minmax(210px,1fr));
-              gap: 14px; margin-top: 14px; }
-            .card { background: white; border: 1px solid #e5e8ef;
-              border-radius: 14px; padding: 18px; min-height: 90px; }
-            .card b { display: block; color: #3c4043; margin-bottom: 7px; }
-            @media (max-width: 600px) {
-              .page { padding: 9vh 16px 30px; }
-              .brand { font-size: 29px; margin-bottom: 28px; }
-              .shortcuts { gap: 6px; margin-top: 24px; }
-              a.shortcut { width: 92px; }
-              .section { margin-top: 34px; }
+              gap: 12px; margin-top: 13px; }
+            .card { background: rgba(255,255,255,.86); border: 1px solid #e5eaf3;
+              border-radius: 16px; padding: 17px; min-height: 88px; line-height: 1.55; }
+            .card b { display: block; color: #34435d; margin-bottom: 5px; }
+            @media (min-width: 520px) { .shortcuts { grid-template-columns: repeat(6,minmax(0,1fr)); } }
+            @media (max-width: 360px) { .page { padding-left: 12px; padding-right: 12px; }
+              .search { height: 52px; padding: 0 13px; } .bubble { width: 42px; height: 42px; } }
+            @media (prefers-color-scheme: dark) {
+              body { color: #e7ecf5; background: radial-gradient(ellipse at 50% 0%, #1d2a42, #111827 70%); }
+              .brand { color: #eef3fc; } .tagline,.section { color: #a5b1c5; }
+              .search,.card { background: #1b2638; border-color: #344157; }
+              input { color: #eff4fc; } .name { color: #d3dcec; }
+              a.shortcut:hover { background: #26344a; } .card b { color: #e1e9f5; }
             }
           </style>
         </head>
         <body>
           <main class="page">
             <h1 class="brand"><span>W</span>inBrowser</h1>
+            <p class="tagline">PCサイトを、スマートフォンでも快適に。</p>
             <form onsubmit="event.preventDefault(); const q=this.q.value.trim(); if(q) location.href='https://www.google.com/search?q='+encodeURIComponent(q);">
               <div class="search"><span>⌕</span>
                 <input name="q" type="search" autocomplete="off"
@@ -392,11 +406,14 @@ class MainActivity : Activity() {
                 textSize = 11f
                 isAllCaps = false
                 minWidth = 100
+                setTextColor(if (index == currentTabIndex) android.graphics.Color.WHITE
+                    else android.graphics.Color.rgb(218, 226, 239))
                 setPadding(10, 0, 10, 0)
-                setBackgroundColor(
-                    if (index == currentTabIndex) android.graphics.Color.WHITE
-                    else android.graphics.Color.rgb(210, 217, 231)
-                )
+                background = android.graphics.drawable.GradientDrawable().apply {
+                    setColor(if (index == currentTabIndex) android.graphics.Color.rgb(65, 119, 221)
+                        else android.graphics.Color.rgb(43, 54, 75))
+                    cornerRadius = 12f
+                }
                 setOnClickListener { switchToTab(index) }
                 setOnLongClickListener {
                     if (tabs.size > 1) {
@@ -413,20 +430,31 @@ class MainActivity : Activity() {
         }
         val plus = Button(this).apply {
             text = "+"
-            textSize = 18f
+            textSize = 21f
+            isAllCaps = false
+            setTextColor(android.graphics.Color.WHITE)
+            background = android.graphics.drawable.GradientDrawable().apply {
+                setColor(android.graphics.Color.rgb(43, 54, 75))
+                cornerRadius = 12f
+            }
             setOnClickListener { openNewTab(NEW_TAB_URL) }
         }
         strip.addView(plus, LinearLayout.LayoutParams(44, 36))
+        strip.post {
+            strip.getChildAt(currentTabIndex)?.let { toolbarScroll.smoothScrollTo(it.left, 0) }
+        }
     }
 
     @SuppressLint("SetJavaScriptEnabled")
     private fun configureWebView(view: WebView) {
         view.settings.apply {
-            userAgentString = if (windowsUA) WINDOWS_UA
+            userAgentString = if (windowsUA) buildWindowsUserAgent()
                 else WebSettings.getDefaultUserAgent(this@MainActivity)
             javaScriptEnabled = javascriptEnabled
             domStorageEnabled = true
             databaseEnabled = true
+            setSupportMultipleWindows(true)
+            javaScriptCanOpenWindowsAutomatically = false
             setSupportZoom(true)
             builtInZoomControls = true
             displayZoomControls = false
@@ -437,7 +465,10 @@ class MainActivity : Activity() {
             mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
             if (android.os.Build.VERSION.SDK_INT >= 26) safeBrowsingEnabled = true
         }
-        CookieManager.getInstance().setAcceptCookie(cookiesEnabled)
+        CookieManager.getInstance().apply {
+            setAcceptCookie(cookiesEnabled)
+            setAcceptThirdPartyCookies(view, cookiesEnabled)
+        }
 
         view.webViewClient = object : WebViewClient() {
             override fun shouldOverrideUrlLoading(
@@ -485,7 +516,42 @@ class MainActivity : Activity() {
             }
         }
 
+        view.setOnLongClickListener {
+            val hit = view.hitTestResult
+            if (hit.type != WebView.HitTestResult.SRC_ANCHOR_TYPE &&
+                hit.type != WebView.HitTestResult.SRC_IMAGE_ANCHOR_TYPE) {
+                return@setOnLongClickListener false
+            }
+            val link = hit.extra?.takeIf { it.startsWith("http://") || it.startsWith("https://") }
+                ?: return@setOnLongClickListener false
+            AlertDialog.Builder(this)
+                .setItems(arrayOf("新しいタブで開く", "リンクをコピー")) { _, which ->
+                    if (which == 0) openNewTab(link) else {
+                        val clipboard = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
+                        clipboard.setPrimaryClip(ClipData.newPlainText("URL", link))
+                        toast("リンクをコピーしました")
+                    }
+                }
+                .show()
+            true
+        }
+
         view.webChromeClient = object : WebChromeClient() {
+            override fun onCreateWindow(
+                view: WebView?, isDialog: Boolean, isUserGesture: Boolean, resultMsg: Message?
+            ): Boolean {
+                if (!isUserGesture || resultMsg == null) return false
+                val transport = resultMsg.obj as? WebView.WebViewTransport ?: return false
+                val popup = WebView(this@MainActivity)
+                configureWebView(popup)
+                tabs.add(BrowserTab(popup, title = "新しいタブ", url = ""))
+                switchToTab(tabs.lastIndex)
+                transport.webView = popup
+                resultMsg.sendToTarget()
+                renderTabStrip()
+                return true
+            }
+
             override fun onProgressChanged(view: WebView?, progress: Int) {
                 if (view == currentWebView) {
                     progressBar.progress = progress
@@ -506,10 +572,13 @@ class MainActivity : Activity() {
             ): Boolean {
                 pendingFileCallback?.onReceiveValue(null)
                 pendingFileCallback = callback
-                val intent = Intent(Intent.ACTION_GET_CONTENT).apply {
+                val intent = try { params?.createIntent() } catch (_: Exception) { null }
+                    ?: Intent(Intent.ACTION_GET_CONTENT).apply {
                     addCategory(Intent.CATEGORY_OPENABLE)
                     type = "*/*"
-                    putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
+                }
+                if (params?.mode == FileChooserParams.MODE_OPEN_MULTIPLE) {
+                    intent.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
                 }
                 return try {
                     startActivityForResult(intent, FILE_CHOOSER_REQUEST)
@@ -610,9 +679,11 @@ class MainActivity : Activity() {
     private fun navigate() {
         val input = addressBar.text.toString().trim()
         if (input.isBlank()) return
-        val isUrl = input.startsWith("https://", true) ||
-            input.startsWith("http://", true) ||
-            (!input.contains(" ") && input.contains("."))
+        val isHttpUrl = input.startsWith("https://", true) || input.startsWith("http://", true)
+        val addressPart = input.substringBefore('/')
+        val isIpAddress = addressPart.matches(Regex("^\\d{1,3}(\\.\\d{1,3}){3}(:\\d+)?$"))
+        val isUrl = isHttpUrl || (!input.contains(" ") &&
+            (input.contains(".") || addressPart.startsWith("localhost", true) || isIpAddress))
         val target = if (isUrl) {
             if (input.startsWith("http://", true) ||
                 input.startsWith("https://", true)) input else "https://" + input
@@ -624,14 +695,25 @@ class MainActivity : Activity() {
     private fun applySettings() {
         tabs.forEach { tab ->
             tab.webView.settings.apply {
-                userAgentString = if (windowsUA) WINDOWS_UA
+                userAgentString = if (windowsUA) buildWindowsUserAgent()
                     else WebSettings.getDefaultUserAgent(this@MainActivity)
                 javaScriptEnabled = javascriptEnabled
                 useWideViewPort = desktopMode
                 loadWithOverviewMode = desktopMode
             }
         }
-        CookieManager.getInstance().setAcceptCookie(cookiesEnabled)
+        CookieManager.getInstance().apply {
+            setAcceptCookie(cookiesEnabled)
+            tabs.forEach { setAcceptThirdPartyCookies(it.webView, cookiesEnabled) }
+        }
+    }
+
+    private fun buildWindowsUserAgent(): String {
+        val actual = WebSettings.getDefaultUserAgent(this)
+        return actual.replaceFirst(
+            Regex("^Mozilla/5\\.0 \\([^)]*\\)"),
+            "Mozilla/5.0 (Windows NT 10.0; Win64; x64)"
+        ).replace("Version/4.0 ", "").replace(" Mobile", "")
     }
 
     private fun saveSettings() {
@@ -792,7 +874,10 @@ class MainActivity : Activity() {
                     9 -> toggleFullscreen()
                     10 -> {
                         cookiesEnabled = !cookiesEnabled
-                        CookieManager.getInstance().setAcceptCookie(cookiesEnabled)
+                        CookieManager.getInstance().apply {
+                            setAcceptCookie(cookiesEnabled)
+                            tabs.forEach { setAcceptThirdPartyCookies(it.webView, cookiesEnabled) }
+                        }
                         saveSettings()
                         toast("Cookie: " + if (cookiesEnabled) "許可" else "拒否")
                     }
@@ -914,6 +999,36 @@ class MainActivity : Activity() {
                 callback.onReceiveValue(uris)
             }
         }
+    }
+
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (event.action == KeyEvent.ACTION_DOWN) {
+            if (event.isCtrlPressed) {
+                when (event.keyCode) {
+                    KeyEvent.KEYCODE_L -> {
+                        addressBar.requestFocus()
+                        addressBar.selectAll()
+                        (getSystemService(INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager)
+                            .showSoftInput(addressBar, android.view.inputmethod.InputMethodManager.SHOW_IMPLICIT)
+                        return true
+                    }
+                    KeyEvent.KEYCODE_T -> { openNewTab(NEW_TAB_URL); return true }
+                    KeyEvent.KEYCODE_W -> { if (tabs.size > 1) closeCurrentTab(); return true }
+                    KeyEvent.KEYCODE_R -> { currentWebView?.reload(); return true }
+                    KeyEvent.KEYCODE_F -> { showFindDialog(); return true }
+                    KeyEvent.KEYCODE_D -> { addBookmark(); return true }
+                }
+            }
+            if (event.isAltPressed && event.keyCode == KeyEvent.KEYCODE_DPAD_LEFT) {
+                currentWebView?.let { if (it.canGoBack()) it.goBack() }
+                return true
+            }
+            if (event.isAltPressed && event.keyCode == KeyEvent.KEYCODE_DPAD_RIGHT) {
+                currentWebView?.let { if (it.canGoForward()) it.goForward() }
+                return true
+            }
+        }
+        return super.dispatchKeyEvent(event)
     }
 
     @Suppress("DEPRECATION")
