@@ -47,6 +47,9 @@ class MainActivity : Activity() {
         private const val HOME_URL = "https://www.google.com"
         private const val NEW_TAB_URL = "about:winbrowser-newtab"
         private const val FILE_CHOOSER_REQUEST = 4101
+        private const val SESSION_KEY = "open_tabs"
+        private const val MAX_RESTORED_TABS = 8
+        private const val MAX_RECENTLY_CLOSED_TABS = 10
     }
 
     private data class BrowserTab(
@@ -55,6 +58,8 @@ class MainActivity : Activity() {
         var url: String = HOME_URL,
         var isNewTab: Boolean = false
     )
+
+    private data class ClosedTab(val url: String, val title: String, val isNewTab: Boolean)
 
     private lateinit var root: FrameLayout
     private lateinit var appLayout: LinearLayout
@@ -66,6 +71,7 @@ class MainActivity : Activity() {
     private lateinit var webContainer: FrameLayout
 
     private val tabs = mutableListOf<BrowserTab>()
+    private val recentlyClosedTabs = mutableListOf<ClosedTab>()
     private var currentTabIndex = -1
     private var pendingFileCallback: ValueCallback<Array<Uri>>? = null
     private var fullscreenView: View? = null
@@ -91,7 +97,7 @@ class MainActivity : Activity() {
         window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
         try {
             buildInterface()
-            openNewTab(HOME_URL)
+            restoreSessionOrOpenHome()
         } catch (error: Throwable) {
             showStartupError(error)
         }
@@ -694,6 +700,43 @@ class MainActivity : Activity() {
         tab.title = titleText?.takeIf { it.isNotBlank() } ?: tab.url
     }
 
+    private fun restoreSessionOrOpenHome() {
+        val saved = try { JSONArray(prefs.getString(SESSION_KEY, "[]")) }
+            catch (_: Exception) { JSONArray() }
+        if (saved.length() == 0) {
+            openNewTab(HOME_URL)
+            return
+        }
+        val start = (saved.length() - MAX_RESTORED_TABS).coerceAtLeast(0)
+        val restoredActive = (prefs.getInt("session_active", 0) - start)
+            .coerceIn(0, saved.length() - start - 1)
+        for (i in start until saved.length()) {
+            val item = saved.optJSONObject(i) ?: continue
+            val url = item.optString("url", HOME_URL)
+            openNewTab(if (url == NEW_TAB_URL) NEW_TAB_URL else url)
+        }
+        if (tabs.isEmpty()) openNewTab(HOME_URL)
+        else switchToTab(restoredActive.coerceIn(0, tabs.lastIndex))
+    }
+
+    private fun saveSession() {
+        if (tabs.isEmpty()) return
+        val start = (tabs.size - MAX_RESTORED_TABS).coerceAtLeast(0)
+        val saved = JSONArray()
+        for (i in start until tabs.size) {
+            val tab = tabs[i]
+            val pageUrl = if (tab.isNewTab) NEW_TAB_URL else
+                (tab.webView.url?.takeIf { it.startsWith("http://") || it.startsWith("https://") }
+                    ?: tab.url.takeIf { it.startsWith("http://") || it.startsWith("https://") }
+                    ?: HOME_URL)
+            saved.put(JSONObject().put("url", pageUrl).put("title", tab.title))
+        }
+        prefs.edit()
+            .putString(SESSION_KEY, saved.toString())
+            .putInt("session_active", (currentTabIndex - start).coerceIn(0, saved.length() - 1))
+            .commit()
+    }
+
     private fun showTabsDialog() {
         if (tabs.isEmpty()) return
         val labels = tabs.mapIndexed { i, tab -> (i + 1).toString() + ". " + tab.title }.toTypedArray()
@@ -708,14 +751,61 @@ class MainActivity : Activity() {
 
     private fun closeCurrentTab() {
         if (tabs.isEmpty()) return
-        val removed = tabs.removeAt(currentTabIndex)
+        val currentIndex = currentTabIndex.coerceIn(0, tabs.lastIndex)
+        val removed = tabs[currentIndex]
+        val closedUrl = if (removed.isNewTab) NEW_TAB_URL else
+            (removed.webView.url?.takeIf { it.startsWith("http://") || it.startsWith("https://") }
+                ?: removed.url.ifBlank { HOME_URL })
+        recentlyClosedTabs.add(0, ClosedTab(closedUrl, removed.title, removed.isNewTab))
+        while (recentlyClosedTabs.size > MAX_RECENTLY_CLOSED_TABS) {
+            recentlyClosedTabs.removeAt(recentlyClosedTabs.lastIndex)
+        }
+        tabs.removeAt(currentIndex)
         webContainer.removeView(removed.webView)
         removed.webView.stopLoading()
         removed.webView.destroy()
         if (tabs.isEmpty()) {
             currentTabIndex = -1
-            openNewTab(HOME_URL)
-        } else switchToTab((currentTabIndex - 1).coerceAtLeast(0))
+            openNewTab(NEW_TAB_URL)
+        } else switchToTab((currentIndex - 1).coerceAtLeast(0))
+    }
+
+    private fun showRecentlyClosedTabs() {
+        if (recentlyClosedTabs.isEmpty()) {
+            toast("閉じたタブはありません")
+            return
+        }
+        val labels = recentlyClosedTabs.mapIndexed { index, tab ->
+            "${index + 1}. " + (tab.title.takeIf { it.isNotBlank() } ?: tab.url)
+        }.toTypedArray()
+        AlertDialog.Builder(this)
+            .setTitle("最近閉じたタブ")
+            .setItems(labels) { _, which ->
+                val tab = recentlyClosedTabs.removeAt(which)
+                openNewTab(if (tab.isNewTab) NEW_TAB_URL else tab.url)
+            }
+            .setNeutralButton("履歴を消去") { _, _ -> recentlyClosedTabs.clear() }
+            .setNegativeButton("閉じる", null)
+            .show()
+    }
+
+    private fun confirmCloseAllTabs() {
+        AlertDialog.Builder(this)
+            .setTitle("すべてのタブを閉じる")
+            .setMessage("開いているタブをすべて閉じて、新しいタブを開きます。")
+            .setPositiveButton("すべて閉じる") { _, _ ->
+                webContainer.removeAllViews()
+                tabs.forEach {
+                    it.webView.stopLoading()
+                    (it.webView.parent as? ViewGroup)?.removeView(it.webView)
+                    it.webView.destroy()
+                }
+                tabs.clear()
+                currentTabIndex = -1
+                openNewTab(NEW_TAB_URL)
+            }
+            .setNegativeButton("キャンセル", null)
+            .show()
     }
 
     // Keep all website navigation inside this WebView. Never hand links to Android apps.
@@ -903,33 +993,110 @@ class MainActivity : Activity() {
         startActivity(Intent.createChooser(intent, "ページを共有"))
     }
 
-    private fun showMenu() {
-        val items = arrayOf(
-            "新しいタブ", "ブックマーク", "閲覧履歴", "URLをコピー",
-            "PC表示の切り替え", "User-Agent切り替え", "JavaScript切り替え",
-            "ページ内検索", "共有", "全画面表示",
-            "Cookieの許可切り替え", "キャッシュ削除",
-            "Cookie・サイトデータ削除", "ダウンロード一覧", "ホームページ", "WinBrowserについて",
-            "現在のページをブックマークに追加", "進む"
+    private fun adjustTextZoom(delta: Int) {
+        val view = currentWebView ?: return
+        val zoom = (view.settings.textZoom + delta).coerceIn(60, 200)
+        view.settings.textZoom = zoom
+        toast("文字サイズ: ${zoom}%")
+    }
+
+    private fun resetTextZoom() {
+        currentWebView?.settings?.textZoom = 100
+        toast("文字サイズを標準に戻しました")
+    }
+
+    private fun printCurrentPage() {
+        val view = currentWebView ?: return
+        try {
+            val manager = getSystemService(Context.PRINT_SERVICE) as android.print.PrintManager
+            val title = (view.title?.takeIf { it.isNotBlank() } ?: "WinBrowser").take(80)
+            manager.print(
+                title,
+                view.createPrintDocumentAdapter(title),
+                android.print.PrintAttributes.Builder().build()
+            )
+        } catch (_: Exception) {
+            toast("印刷を開始できませんでした")
+        }
+    }
+
+    private fun clearBrowsingHistory() {
+        writeArray("history", JSONArray())
+        toast("閲覧履歴を削除しました")
+    }
+
+    private fun showPageActionsMenu() {
+        val actions = arrayOf(
+            "ページ内検索", "次の一致箇所", "前の一致箇所", "検索解除",
+            "文字サイズを拡大", "文字サイズを縮小", "文字サイズを標準に戻す",
+            "印刷", "共有", "進む", "再読み込み", "URLをコピー", "全画面表示"
         )
         AlertDialog.Builder(this)
-            .setTitle("WinBrowser")
+            .setTitle("ページ操作")
+            .setItems(actions) { _, which ->
+                when (which) {
+                    0 -> showFindDialog()
+                    1 -> currentWebView?.findNext(true)
+                    2 -> currentWebView?.findNext(false)
+                    3 -> currentWebView?.clearMatches()
+                    4 -> adjustTextZoom(10)
+                    5 -> adjustTextZoom(-10)
+                    6 -> resetTextZoom()
+                    7 -> printCurrentPage()
+                    8 -> sharePage()
+                    9 -> currentWebView?.let {
+                        if (it.canGoForward()) it.goForward() else toast("次のページはありません")
+                    }
+                    10 -> currentWebView?.reload()
+                    11 -> copyUrl()
+                    12 -> toggleFullscreen()
+                }
+            }
+            .setNegativeButton("閉じる", null)
+            .show()
+    }
+
+    private fun showBrowserSettingsMenu() {
+        val items = arrayOf(
+            "PC表示: " + if (desktopMode) "オン" else "オフ",
+            "User-Agentを切り替え",
+            "JavaScript: " + if (javascriptEnabled) "オン" else "オフ"
+        )
+        AlertDialog.Builder(this)
+            .setTitle("表示・ブラウザ設定")
             .setItems(items) { _, which ->
                 when (which) {
-                    0 -> openNewTab(NEW_TAB_URL)
-                    1 -> showBookmarks()
-                    2 -> showHistory()
-                    3 -> copyUrl()
-                    4 -> {
-                        desktopMode = !desktopMode; saveSettings(); applySettings(); currentWebView?.reload()
+                    0 -> {
+                        desktopMode = !desktopMode
+                        saveSettings()
+                        applySettings()
+                        currentWebView?.reload()
                         toast("PC表示: " + if (desktopMode) "ON" else "OFF")
                     }
-                    5 -> showUaDialog()
-                    6 -> { javascriptEnabled = !javascriptEnabled; saveSettings(); applySettings(); currentWebView?.reload() }
-                    7 -> showFindDialog()
-                    8 -> sharePage()
-                    9 -> toggleFullscreen()
-                    10 -> {
+                    1 -> showUaDialog()
+                    2 -> {
+                        javascriptEnabled = !javascriptEnabled
+                        saveSettings()
+                        applySettings()
+                        currentWebView?.reload()
+                        toast("JavaScript: " + if (javascriptEnabled) "ON" else "OFF")
+                    }
+                }
+            }
+            .setNegativeButton("閉じる", null)
+            .show()
+    }
+
+    private fun showPrivacyMenu() {
+        val items = arrayOf(
+            "Cookieの許可: " + if (cookiesEnabled) "オン" else "オフ",
+            "キャッシュ削除", "Cookie・サイトデータ削除", "閲覧履歴を削除"
+        )
+        AlertDialog.Builder(this)
+            .setTitle("プライバシーとデータ")
+            .setItems(items) { _, which ->
+                when (which) {
+                    0 -> {
                         cookiesEnabled = !cookiesEnabled
                         CookieManager.getInstance().apply {
                             setAcceptCookie(cookiesEnabled)
@@ -938,20 +1105,45 @@ class MainActivity : Activity() {
                         saveSettings()
                         toast("Cookie: " + if (cookiesEnabled) "許可" else "拒否")
                     }
-                    11 -> {
+                    1 -> {
                         tabs.forEach { it.webView.clearCache(true) }
                         toast("キャッシュを削除しました")
                     }
-                    12 -> confirmClearSiteData()
-                    13 -> openDownloads()
-                    14 -> currentWebView?.loadUrl(HOME_URL)
-                    15 -> AlertDialog.Builder(this)
+                    2 -> confirmClearSiteData()
+                    3 -> clearBrowsingHistory()
+                }
+            }
+            .setNegativeButton("閉じる", null)
+            .show()
+    }
+
+    private fun showMenu() {
+        val items = arrayOf(
+            "新しいタブ", "タブ一覧 (${tabs.size})", "最近閉じたタブ",
+            "ブックマーク", "閲覧履歴", "ページ操作", "表示・ブラウザ設定",
+            "プライバシーとデータ", "ダウンロード一覧", "ホームページ",
+            "すべてのタブを閉じる", "WinBrowserについて"
+        )
+        AlertDialog.Builder(this)
+            .setTitle("WinBrowser")
+            .setItems(items) { _, which ->
+                when (which) {
+                    0 -> openNewTab(NEW_TAB_URL)
+                    1 -> showTabsDialog()
+                    2 -> showRecentlyClosedTabs()
+                    3 -> showBookmarks()
+                    4 -> showHistory()
+                    5 -> showPageActionsMenu()
+                    6 -> showBrowserSettingsMenu()
+                    7 -> showPrivacyMenu()
+                    8 -> openDownloads()
+                    9 -> currentWebView?.loadUrl(HOME_URL)
+                    10 -> confirmCloseAllTabs()
+                    11 -> AlertDialog.Builder(this)
                         .setTitle("WinBrowserについて")
                         .setMessage("WinBrowser\n開発者: mikan3nd\nパッケージ: com.mikan3nd.winbrowser")
                         .setPositiveButton("閉じる", null)
                         .show()
-                    16 -> addBookmark()
-                    17 -> currentWebView?.let { if (it.canGoForward()) it.goForward() }
                 }
             }
             .setNegativeButton("閉じる", null)
@@ -1063,6 +1255,10 @@ class MainActivity : Activity() {
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         if (event.action == KeyEvent.ACTION_DOWN) {
             if (event.isCtrlPressed) {
+                if (event.isShiftPressed && event.keyCode == KeyEvent.KEYCODE_T) {
+                    showRecentlyClosedTabs()
+                    return true
+                }
                 when (event.keyCode) {
                     KeyEvent.KEYCODE_L -> {
                         addressBar.requestFocus()
@@ -1076,6 +1272,16 @@ class MainActivity : Activity() {
                     KeyEvent.KEYCODE_R -> { currentWebView?.reload(); return true }
                     KeyEvent.KEYCODE_F -> { showFindDialog(); return true }
                     KeyEvent.KEYCODE_D -> { addBookmark(); return true }
+                    KeyEvent.KEYCODE_G -> {
+                        currentWebView?.findNext(!event.isShiftPressed)
+                        return true
+                    }
+                    KeyEvent.KEYCODE_P -> { printCurrentPage(); return true }
+                    KeyEvent.KEYCODE_PLUS, KeyEvent.KEYCODE_EQUALS -> {
+                        adjustTextZoom(10); return true
+                    }
+                    KeyEvent.KEYCODE_MINUS -> { adjustTextZoom(-10); return true }
+                    KeyEvent.KEYCODE_0 -> { resetTextZoom(); return true }
                 }
             }
             if (event.isAltPressed && event.keyCode == KeyEvent.KEYCODE_DPAD_LEFT) {
@@ -1108,11 +1314,18 @@ class MainActivity : Activity() {
         else super.onBackPressed()
     }
 
+    override fun onStop() {
+        saveSession()
+        super.onStop()
+    }
+
     override fun onDestroy() {
         pendingFileCallback?.onReceiveValue(null)
         pendingFileCallback = null
+        if (::webContainer.isInitialized) webContainer.removeAllViews()
         tabs.forEach {
             it.webView.stopLoading()
+            (it.webView.parent as? ViewGroup)?.removeView(it.webView)
             it.webView.destroy()
         }
         tabs.clear()
