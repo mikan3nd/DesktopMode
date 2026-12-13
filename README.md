@@ -13,7 +13,7 @@ WinBrowser is an Android WebView-based browser project. Debug APKs are signed au
 - Links opened in a new window are kept in the app as tabs. Long-press an HTTP(S) link to open it in a new tab or copy its URL.
 - The address bar supports common desktop-browser shortcuts when a hardware keyboard is connected: Ctrl+L/T/W/R/F/D and Alt+Left/Right.
 - File upload requests use the website's accepted file types and multiple-selection setting. The Cookie preference also controls third-party cookies.
-- The toolbar uses compact touch targets, and the new-tab page adapts to narrow phone screens and dark mode.
+- The native toolbar uses density-independent sizing, a blue-accent theme, larger search area, and modern touch feedback. The new-tab page includes a live clock, quick links, responsive layout, and dark-mode styling.
 
 ## Build
 

@@ -106,7 +106,7 @@ class MainActivity : Activity() {
                 "\n\n開発者にこの画面の内容を送ってください。\n\n" + details
             textSize = 14f
             setTextIsSelectable(true)
-            setPadding(24, 32, 24, 32)
+            setPadding(dp(24), dp(32), dp(24), dp(32))
         }
         setContentView(android.widget.ScrollView(this).apply {
             addView(message)
@@ -132,7 +132,7 @@ class MainActivity : Activity() {
         val tabStrip = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(8, 3, 8, 3)
+            setPadding(dp(8), dp(3), dp(8), dp(3))
             setBackgroundColor(android.graphics.Color.rgb(25, 34, 52))
         }
         addButton(tabStrip, "＋") { openNewTab(NEW_TAB_URL) }
@@ -146,13 +146,13 @@ class MainActivity : Activity() {
             textSize = 15f
             hint = "Google で検索または URL を入力"
             imeOptions = EditorInfo.IME_ACTION_GO
-            setPadding(13, 0, 10, 0)
+            setPadding(dp(13), 0, dp(10), 0)
             setSelectAllOnFocus(true)
             inputType = android.text.InputType.TYPE_CLASS_TEXT or
                 android.text.InputType.TYPE_TEXT_VARIATION_URI
             background = android.graphics.drawable.GradientDrawable().apply {
                 setColor(android.graphics.Color.rgb(246, 248, 252))
-                cornerRadius = 18f
+                cornerRadius = dp(18).toFloat()
                 setStroke(1, android.graphics.Color.rgb(224, 230, 240))
             }
             setOnEditorActionListener { _, actionId, event ->
@@ -162,25 +162,29 @@ class MainActivity : Activity() {
                     true
                 } else false
             }
+            onFocusChangeListener = View.OnFocusChangeListener { view, focused ->
+                (view.background as? android.graphics.drawable.GradientDrawable)?.setStroke(
+                    1,
+                    if (focused) android.graphics.Color.rgb(100, 148, 235)
+                    else android.graphics.Color.rgb(224, 230, 240)
+                )
+            }
         }
 
         addressRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(5, 5, 5, 5)
+            setPadding(dp(5), dp(5), dp(5), dp(5))
             setBackgroundColor(android.graphics.Color.WHITE)
             addButton(this, "‹") {
                 currentWebView?.let { if (it.canGoBack()) it.goBack() }
             }
-            addButton(this, "›") {
-                currentWebView?.let { if (it.canGoForward()) it.goForward() }
-            }
-            addButton(this, "↻") { currentWebView?.reload() }
-            addView(addressBar, LinearLayout.LayoutParams(0, 40, 1f).apply {
-                setMargins(3, 0, 3, 0)
+            addView(addressBar, LinearLayout.LayoutParams(0, dp(40), 1f).apply {
+                setMargins(dp(3), 0, dp(3), 0)
             })
-            addButton(this, "★") { addBookmark() }
+            addButton(this, "↻") { currentWebView?.reload() }
             addButton(this, "⋮") { showMenu() }
+            elevation = dp(2).toFloat()
         }
 
         // Retain advanced controls in the menu instead of crowding the toolbar.
@@ -213,9 +217,9 @@ class MainActivity : Activity() {
 
         webContainer = FrameLayout(this)
         appLayout.addView(toolbarScroll,
-            LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 42))
+            LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(42)))
         appLayout.addView(addressRow,
-            LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 54))
+            LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(54)))
         appLayout.addView(progressBar)
         appLayout.addView(settingsScroll)
         appLayout.addView(webContainer,
@@ -253,9 +257,10 @@ class MainActivity : Activity() {
         toolbarScroll.visibility = if (fullscreen) View.GONE else View.VISIBLE
         settingsScroll.visibility = View.GONE
         toolbarScroll.layoutParams = LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, if (landscape) 36 else 42
+            ViewGroup.LayoutParams.MATCH_PARENT, dp(if (landscape) 36 else 42)
         )
-        addressRow.setPadding(6, if (landscape) 2 else 5, 6, if (landscape) 2 else 5)
+        addressRow.setPadding(dp(6), dp(if (landscape) 2 else 5),
+            dp(6), dp(if (landscape) 2 else 5))
         addressBar.textSize = if (landscape) 13f else 14f
     }
 
@@ -264,21 +269,39 @@ class MainActivity : Activity() {
             text = label
             textSize = if (label.length > 3) 10f else 17f
             isAllCaps = false
-            minWidth = 40
-            minimumWidth = 40
-            minHeight = 38
-            setPadding(3, 0, 3, 0)
+            minWidth = dp(40)
+            minimumWidth = dp(40)
+            minHeight = dp(38)
+            setPadding(dp(3), 0, dp(3), 0)
+            gravity = Gravity.CENTER
+            includeFontPadding = false
             setTextColor(android.graphics.Color.rgb(48, 63, 86))
-            background = android.graphics.drawable.GradientDrawable().apply {
+            val buttonShape = android.graphics.drawable.GradientDrawable().apply {
                 setColor(android.graphics.Color.rgb(239, 243, 250))
-                cornerRadius = 13f
+                cornerRadius = dp(13).toFloat()
+            }
+            background = android.graphics.drawable.RippleDrawable(
+                android.content.res.ColorStateList.valueOf(android.graphics.Color.rgb(213, 226, 249)),
+                buttonShape,
+                null
+            )
+            contentDescription = when (label) {
+                "‹" -> "戻る"
+                "›" -> "進む"
+                "↻" -> "再読み込み"
+                "★" -> "ブックマーク"
+                "⋮" -> "メニュー"
+                else -> label
             }
             setOnClickListener { action() }
         }
         parent.addView(button, LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.WRAP_CONTENT, 40
+            ViewGroup.LayoutParams.WRAP_CONTENT, dp(40)
         ))
     }
+
+    private fun dp(value: Int): Int =
+        (value * resources.displayMetrics.density + 0.5f).toInt()
 
     @SuppressLint("SetJavaScriptEnabled")
     private fun openNewTab(url: String) {
@@ -325,8 +348,11 @@ class MainActivity : Activity() {
             .brand { text-align: center; font-size: clamp(30px, 7vw, 48px); font-weight: 650;
               letter-spacing: -1.8px; margin: 0 0 9px; color: #1d2a43; }
             .brand span { color: #3978e8; }
-            .tagline { text-align: center; margin: 0 0 30px; color: #71809a;
+            .tagline { text-align: center; margin: 0 0 24px; color: #71809a;
               font-size: 13px; letter-spacing: .15px; }
+            .clock { display: flex; align-items: center; justify-content: center;
+              gap: 9px; margin: 0 0 26px; color: #7888a2; font-size: 12px; }
+            .clock-time { color: #34435d; font-size: 14px; font-weight: 650; }
             form { width: 100%; max-width: 690px; margin: 0 auto; }
             .search {
               display: flex; align-items: center; gap: 12px; background: rgba(255,255,255,.94);
@@ -336,14 +362,27 @@ class MainActivity : Activity() {
             .search:focus-within { border-color: #8bb2ff; box-shadow: 0 8px 30px #3978e826; }
             input { border: 0; outline: 0; flex: 1; min-width: 0;
               font-size: 16px; background: transparent; color: #172033; }
+            .search-icon { display: grid; place-items: center; color: #7486a2; }
+            .search-icon svg { width: 19px; height: 19px; }
+            .search-action { width: 36px; height: 36px; border: 0; border-radius: 12px;
+              display: grid; place-items: center; color: white; background: #3978e8; }
+            .search-action svg { width: 17px; height: 17px; }
+            .section-title { display: flex; align-items: center; justify-content: space-between;
+              color: #34435d; font-size: 13px; font-weight: 650; }
             .shortcuts { display: grid; grid-template-columns: repeat(3,minmax(0,1fr));
-              gap: 8px; margin: 28px auto 0; max-width: 690px; }
+              gap: 8px; margin: 10px auto 0; max-width: 690px; }
             a.shortcut { min-width: 0; padding: 12px 4px; text-align: center;
               text-decoration: none; color: #44516a; border-radius: 16px; transition: background .15s, transform .15s; }
             a.shortcut:hover { background: #eaf0fa; transform: translateY(-2px); }
             .bubble { width: 46px; height: 46px; border-radius: 15px;
               display: grid; place-items: center; margin: 0 auto 9px;
               background: linear-gradient(145deg,#e7efff,#dbe8ff); color: #2865c6; font-size: 20px; font-weight: 650; }
+            .shortcut:nth-child(1) .bubble { color: #4285f4; background: #fff; border: 1px solid #e6eaf1; }
+            .shortcut:nth-child(2) .bubble { color: #fff; background: #252b36; font-size: 14px; }
+            .shortcut:nth-child(3) .bubble { color: #fff; background: #7b49d8; }
+            .shortcut:nth-child(4) .bubble { color: #fff; background: #f06c44; }
+            .shortcut:nth-child(5) .bubble { color: #fff; background: #131a24; }
+            .shortcut:nth-child(6) .bubble { color: #fff; background: #526b9a; }
             .name { display: block; font-size: 12px; line-height: 1.35; overflow-wrap: anywhere; }
             .section { margin: 42px auto 0; max-width: 690px; color: #71809a;
               font-size: 13px; }
@@ -357,9 +396,10 @@ class MainActivity : Activity() {
               .search { height: 52px; padding: 0 13px; } .bubble { width: 42px; height: 42px; } }
             @media (prefers-color-scheme: dark) {
               body { color: #e7ecf5; background: radial-gradient(ellipse at 50% 0%, #1d2a42, #111827 70%); }
-              .brand { color: #eef3fc; } .tagline,.section { color: #a5b1c5; }
+              .brand { color: #eef3fc; } .tagline,.section,.clock { color: #a5b1c5; }
               .search,.card { background: #1b2638; border-color: #344157; }
               input { color: #eff4fc; } .name { color: #d3dcec; }
+              .clock-time,.section-title { color: #e1e9f5; }
               a.shortcut:hover { background: #26344a; } .card b { color: #e1e9f5; }
             }
           </style>
@@ -368,16 +408,22 @@ class MainActivity : Activity() {
           <main class="page">
             <h1 class="brand"><span>W</span>inBrowser</h1>
             <p class="tagline">PCサイトを、スマートフォンでも快適に。</p>
-            <form onsubmit="event.preventDefault(); const q=this.q.value.trim(); if(q) location.href='https://www.google.com/search?q='+encodeURIComponent(q);">
-              <div class="search"><span>⌕</span>
+            <div class="clock" aria-label="現在日時">
+              <span class="clock-time" id="local-time">--:--</span>
+              <span aria-hidden="true">·</span>
+              <span id="local-date">日付を表示</span>
+            </div>
+            <form onsubmit="event.preventDefault(); const q=this.q.value.trim(); if(!q)return; const looksLikeUrl=/^(https?:\/\/)?(localhost|(?:\d{1,3}\.){3}\d{1,3}|[\w-]+(?:\.[\w-]+)+)(:\d+)?(?:[\/?#].*)?$/i.test(q); location.href=looksLikeUrl?(q.match(/^https?:\/\//i)?q:'https://'+q):'https://www.google.com/search?q='+encodeURIComponent(q);">
+              <div class="search"><span class="search-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><circle cx="10.8" cy="10.8" r="6.8" stroke="currentColor" stroke-width="1.8"/><path d="m16 16 4.2 4.2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></span>
                 <input name="q" type="search" autocomplete="off"
                   placeholder="Google で検索または URL を入力" aria-label="検索">
-                <span>⌕</span>
+                <button class="search-action" type="submit" aria-label="検索"><svg viewBox="0 0 24 24" fill="none"><path d="M5 12h13m-5-5 5 5-5 5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
               </div>
             </form>
+            <div class="section-title" style="max-width:690px;margin:30px auto 0"><span>よく見るサイト</span><span style="font-size:11px;font-weight:400;color:#8290a7">クイックアクセス</span></div>
             <nav class="shortcuts" aria-label="ショートカット">
               <a class="shortcut" href="https://www.google.com/"><span class="bubble">G</span><span class="name">Google</span></a>
-              <a class="shortcut" href="https://github.com/"><span class="bubble">⌘</span><span class="name">GitHub</span></a>
+              <a class="shortcut" href="https://github.com/"><span class="bubble">GH</span><span class="name">GitHub</span></a>
               <a class="shortcut" href="https://www.yahoo.co.jp/"><span class="bubble">Y</span><span class="name">Yahoo! JAPAN</span></a>
               <a class="shortcut" href="https://tver.jp/"><span class="bubble">T</span><span class="name">TVer</span></a>
               <a class="shortcut" href="https://x.com/"><span class="bubble">X</span><span class="name">X</span></a>
@@ -391,6 +437,14 @@ class MainActivity : Activity() {
               </div>
             </section>
           </main>
+          <script>
+            const updateClock = () => {
+              const now = new Date();
+              document.getElementById('local-time').textContent = now.toLocaleTimeString('ja-JP', {hour:'2-digit', minute:'2-digit'});
+              document.getElementById('local-date').textContent = now.toLocaleDateString('ja-JP', {year:'numeric', month:'long', day:'numeric', weekday:'short'});
+            };
+            updateClock(); setInterval(updateClock, 60000);
+          </script>
         </body>
         </html>
     """.trimIndent()
@@ -405,14 +459,16 @@ class MainActivity : Activity() {
                 text = label
                 textSize = 11f
                 isAllCaps = false
-                minWidth = 100
+                isSingleLine = true
+                ellipsize = android.text.TextUtils.TruncateAt.END
+                minWidth = dp(100)
                 setTextColor(if (index == currentTabIndex) android.graphics.Color.WHITE
                     else android.graphics.Color.rgb(218, 226, 239))
-                setPadding(10, 0, 10, 0)
+                setPadding(dp(10), 0, dp(10), 0)
                 background = android.graphics.drawable.GradientDrawable().apply {
                     setColor(if (index == currentTabIndex) android.graphics.Color.rgb(65, 119, 221)
                         else android.graphics.Color.rgb(43, 54, 75))
-                    cornerRadius = 12f
+                    cornerRadius = dp(12).toFloat()
                 }
                 setOnClickListener { switchToTab(index) }
                 setOnLongClickListener {
@@ -425,8 +481,8 @@ class MainActivity : Activity() {
                 }
             }
             strip.addView(item, LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, 36
-            ).apply { setMargins(2, 0, 2, 0) })
+                ViewGroup.LayoutParams.WRAP_CONTENT, dp(36)
+            ).apply { setMargins(dp(2), 0, dp(2), 0) })
         }
         val plus = Button(this).apply {
             text = "+"
@@ -435,11 +491,11 @@ class MainActivity : Activity() {
             setTextColor(android.graphics.Color.WHITE)
             background = android.graphics.drawable.GradientDrawable().apply {
                 setColor(android.graphics.Color.rgb(43, 54, 75))
-                cornerRadius = 12f
+                cornerRadius = dp(12).toFloat()
             }
             setOnClickListener { openNewTab(NEW_TAB_URL) }
         }
-        strip.addView(plus, LinearLayout.LayoutParams(44, 36))
+        strip.addView(plus, LinearLayout.LayoutParams(dp(44), dp(36)))
         strip.post {
             strip.getChildAt(currentTabIndex)?.let { toolbarScroll.smoothScrollTo(it.left, 0) }
         }
@@ -853,7 +909,8 @@ class MainActivity : Activity() {
             "PC表示の切り替え", "User-Agent切り替え", "JavaScript切り替え",
             "ページ内検索", "共有", "全画面表示",
             "Cookieの許可切り替え", "キャッシュ削除",
-            "Cookie・サイトデータ削除", "ダウンロード一覧", "ホームページ", "WinBrowserについて"
+            "Cookie・サイトデータ削除", "ダウンロード一覧", "ホームページ", "WinBrowserについて",
+            "現在のページをブックマークに追加", "進む"
         )
         AlertDialog.Builder(this)
             .setTitle("WinBrowser")
@@ -893,6 +950,8 @@ class MainActivity : Activity() {
                         .setMessage("WinBrowser\n開発者: mikan3nd\nパッケージ: com.mikan3nd.winbrowser")
                         .setPositiveButton("閉じる", null)
                         .show()
+                    16 -> addBookmark()
+                    17 -> currentWebView?.let { if (it.canGoForward()) it.goForward() }
                 }
             }
             .setNegativeButton("閉じる", null)
