@@ -7,8 +7,10 @@
 
 WinBrowser is an Android WebView-based browser project. Debug APKs are signed automatically with the Android debug signing configuration during CI builds. No custom signing keystore or certificate is configured.
 ## screen shot
-<img src="https://images.microcms-assets.io/assets/09cd841fd45c4c17bd646a48f0707059/2612ce304ae54db0b872ccb1dfed8790/win_browser_screenshot_1-1.png" width="500" alt="[pixel1(emulator)">
-<img src="https://images.microcms-assets.io/assets/09cd841fd45c4c17bd646a48f0707059/3a11a41d368545d89d4dcdebf91bb6f3/win_browser_screenshot_1-2.png" width="500" alt="[pixel1(emulator)">
+
+| pixel11(emulator) - 1 | pixel11(emulator) - 2 |
+| :---: | :---: |
+| <img src="https://images.microcms-assets.io/assets/09cd841fd45c4c17bd646a48f0707059/2612ce304ae54db0b872ccb1dfed8790/win_browser_screenshot_1-1.png" width="280" alt="pixel11(emulator)"> | <img src="https://images.microcms-assets.io/assets/09cd841fd45c4c17bd646a48f0707059/3a11a41d368545d89d4dcdebf91bb6f3/win_browser_screenshot_1-2.png" width="280" alt="pixel11(emulator)"> |
 
 ## Browser features
 
